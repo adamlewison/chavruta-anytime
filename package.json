@@ -23,7 +23,9 @@
     "db:functions": "tsx --env-file .env.local src/db/apply-functions.ts",
     "db:seed": "tsx --env-file .env.local src/db/seed.ts",
     "db:studio": "drizzle-kit studio",
-    "db:setup": "pnpm db:push && pnpm db:functions"
+    "db:setup": "pnpm db:push && pnpm db:functions",
+    "db:up": "docker compose up -d postgres",
+    "db:down": "docker compose down"
   },
   "dependencies": {
     "@auth/drizzle-adapter": "^1.11.2",
