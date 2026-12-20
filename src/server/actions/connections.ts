@@ -1,10 +1,10 @@
 "use server";
 
+import { notify } from "@/server/notify";
 import { auth } from "@/server/auth";
 import { db } from "@/db";
 import {
   connections,
-  notifications,
   conversations,
   conversationMembers,
   users,
@@ -95,7 +95,7 @@ export async function sendConnectionRequest(
       .where(eq(users.id, userId));
 
     // Create notification for addressee
-    await db().insert(notifications).values({
+    await notify({
       userId: addresseeId,
       type: "connection_request",
       payload: { fromUserId: userId, name: requester?.name ?? null },
@@ -151,7 +151,7 @@ export async function respondToConnection(
         .where(eq(users.id, userId));
 
       // Notify the requester
-      await db().insert(notifications).values({
+      await notify({
         userId: connection.requesterId,
         type: "connection_accepted",
         payload: { fromUserId: userId, name: acceptor?.name ?? null },

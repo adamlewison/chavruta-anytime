@@ -9,7 +9,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { GridPicker } from "@/components/availability/grid-picker";
+import { TimePicker } from "@/components/availability/time-picker";
 import { popcountHours } from "@/domain/availability";
 import type { SubjectOption } from "@/server/actions/study-profiles";
 import { cn } from "@/lib/utils";
@@ -73,11 +73,10 @@ export function StudyProfileFormFields({
             {hours} hr{hours !== 1 ? "s" : ""}/week
           </span>
         </div>
-        <GridPicker
+        <TimePicker
           value={bitmap}
           onChange={onBitmapChange}
           timezone={timezone}
-          showFooter={false}
         />
       </div>
 

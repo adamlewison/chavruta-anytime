@@ -1,7 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { auth } from "@/server/auth";
 import { getCallPageDetail } from "@/server/queries/calls";
-import { getChaburaMembershipRole } from "@/server/queries/chaburas";
 import { getOrCreateCallForOccurrence } from "@/server/actions/calls";
 import { AccessToken } from "livekit-server-sdk";
 import { CallPageClient } from "./call-page-client";
@@ -25,11 +24,8 @@ export default async function CallPage({
 
   if (!row) notFound();
 
-  // Auth check: creator or member of the chabura
-  const isCreator = row.createdById === userId;
-  if (!isCreator && row.chaburaId) {
-    const role = await getChaburaMembershipRole(row.chaburaId, userId);
-    if (!role || role === "pending") notFound();
+  if (!process.env.LIVEKIT_API_KEY || !process.env.LIVEKIT_API_SECRET || !process.env.NEXT_PUBLIC_LIVEKIT_URL) {
+    return <p role="alert">Calling is unavailable. Please contact the site owner.</p>;
   }
 
   // Get or create the call record atomically via a single CTE statement.
@@ -43,7 +39,7 @@ export default async function CallPage({
   const at = new AccessToken(
     process.env.LIVEKIT_API_KEY!,
     process.env.LIVEKIT_API_SECRET!,
-    { identity: userId, name: session.user.name ?? "Member" },
+    { identity: userId, ttl: "10m", name: session.user.name ?? "Member" },
   );
   at.addGrant({
     room: call.room_name,
@@ -58,16 +54,8 @@ export default async function CallPage({
   return (
     <CallPageClient
       token={token}
-      roomName={call.room_name}
-      callStartedAt={call.started_at ?? new Date().toISOString()}
-      selfUserId={userId}
-      selfName={session.user.name ?? "Me"}
-      selfImage={session.user.image ?? null}
-      partnerName={row.partnerName}
-      partnerImage={row.partnerImage}
-      sessionTitle={row.title ?? "Learning Session"}
+      sessionTitle={row.title ?? "Learning session"}
       detailsHref={detailsHref}
-      isChabura={row.chaburaId !== null}
     />
   );
 }

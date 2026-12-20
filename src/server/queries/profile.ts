@@ -1,6 +1,8 @@
+import { overlap, bitwiseOr, createEmptyBitmap, popcountHours } from "@/domain/availability";
+import { stringToBitmap } from "@/domain/study-availability";
 import { db } from "@/db";
-import { users, userSubjects, subjects } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { users, studyProfiles, subjects } from "@/db/schema";
+import { and, eq, inArray } from "drizzle-orm";
 
 /** A user's public profile fields plus their raw availability bitmap, for the profile page. */
 export async function getPublicProfileWithAvailability(userId: string) {
@@ -27,7 +29,26 @@ export async function listUserSubjectsWithHebrew(userId: string) {
       name: subjects.name,
       hebrewName: subjects.hebrewName,
     })
-    .from(userSubjects)
-    .innerJoin(subjects, eq(userSubjects.subjectId, subjects.id))
-    .where(eq(userSubjects.userId, userId));
+    .from(studyProfiles)
+    .innerJoin(subjects, eq(studyProfiles.subjectId, subjects.id))
+    .where(and(eq(studyProfiles.userId, userId), eq(studyProfiles.active, true)));
+}
+
+export async function getSharedAvailability(viewerId: string, otherId: string) {
+  const rows = await db().select({
+    userId: studyProfiles.userId, subjectId: studyProfiles.subjectId,
+    bits: studyProfiles.availabilityUtc,
+  }).from(studyProfiles).where(and(
+    inArray(studyProfiles.userId, [viewerId, otherId]), eq(studyProfiles.active, true),
+  ));
+  let strictMask = createEmptyBitmap();
+  let nearMask = createEmptyBitmap();
+  for (const mine of rows.filter(r => r.userId === viewerId)) {
+    for (const other of rows.filter(r => r.userId === otherId && r.subjectId === mine.subjectId)) {
+      const pair = overlap(stringToBitmap(mine.bits), stringToBitmap(other.bits));
+      strictMask = bitwiseOr(strictMask, pair.strictMask);
+      nearMask = bitwiseOr(nearMask, pair.nearMask);
+    }
+  }
+  return { strictMask, nearMask, exactHours: popcountHours(strictMask), nearHours: popcountHours(nearMask) };
 }

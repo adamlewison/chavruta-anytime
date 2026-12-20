@@ -1,6 +1,6 @@
 "use client";
 
-import { GridPicker } from "@/components/availability/grid-picker";
+import { TimePicker } from "@/components/availability/time-picker";
 import { createEmptyBitmap } from "@/domain/availability";
 import type { OnboardingData } from "@/components/onboarding/types";
 
@@ -22,7 +22,7 @@ export function StepAvailability({ data, onChange }: StepAvailabilityProps) {
           Select the times you can learn each week
         </p>
       </div>
-      <GridPicker
+      <TimePicker
         value={bitmap}
         onChange={(newBitmap) => onChange({ availability: newBitmap })}
         timezone={data.timezone}

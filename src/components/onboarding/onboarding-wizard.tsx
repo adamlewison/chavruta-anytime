@@ -26,9 +26,11 @@ const STEP_LABELS = [
 ];
 
 export function OnboardingWizard({
+  subjects,
   initialStep,
   prefill,
 }: {
+  subjects: { id: string; name: string; hebrew: string | null }[];
   initialStep: number;
   prefill?: Prefill;
 }) {
@@ -122,7 +124,7 @@ export function OnboardingWizard({
                 <StepTimezone data={data} onChange={handleChange} />
               )}
               {step === 6 && (
-                <StepSubjects data={data} onChange={handleChange} />
+                <StepSubjects subjects={subjects} data={data} onChange={handleChange} />
               )}
               {step === 7 && (
                 <StepAvailability data={data} onChange={handleChange} />

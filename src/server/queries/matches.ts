@@ -63,14 +63,6 @@ export async function getStudyMatches(
 export async function getStudyMatchesForCurrentUser(): Promise<
   FullStudyMatchResult[]
 > {
-  try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return [];
-    }
-    return await getFullStudyMatches(session.user.id);
-  } catch (error) {
-    console.error("Error fetching matches for current user:", error);
-    return [];
-  }
+  const session = await auth();
+  return session?.user?.id ? getFullStudyMatches(session.user.id) : [];
 }

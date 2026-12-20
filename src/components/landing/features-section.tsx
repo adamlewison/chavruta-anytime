@@ -165,7 +165,7 @@ const features = [
     icon: Globe,
     title: "Global Community",
     description:
-      "Connect with learners across 50+ countries. Find partners in every timezone, for every subject.",
+      "Compare study times with learners in other time zones. See when your schedules overlap.",
     gradient: "from-primary/10 to-primary/5",
     iconColor: "text-primary",
   },
@@ -241,8 +241,7 @@ export function CtaSection() {
         </FadeInUp>
         <FadeInUp delay={0.1}>
           <p className="mt-5 text-lg leading-relaxed text-white/80 sm:text-xl">
-            Don&apos;t wait for the perfect time. Join thousands of learners who found
-            their partner on ChavrutaAnytime.
+            Choose a subject and a time that fits your week.
           </p>
         </FadeInUp>
         <FadeInUp delay={0.2}>
@@ -261,7 +260,7 @@ export function CtaSection() {
         </FadeInUp>
         <FadeInUp delay={0.3}>
           <p className="mt-6 text-sm text-white/60">
-            Free forever. No credit card required.
+            No credit card required.
           </p>
         </FadeInUp>
       </div>

@@ -5,7 +5,7 @@
 -- do not reintroduce one. See ARCHITECTURE.md §8.
 --
 -- Callers:
---   src/server/actions/matches.ts  → getStudyMatches, getFullStudyMatches,
+--   src/server/queries/matches.ts  → getStudyMatches, getFullStudyMatches,
 --                                    getStudyMatchesForCurrentUser
 --   src/app/api/matches/route.ts   (via the above)
 --
@@ -19,7 +19,8 @@
 --
 -- Apply with `pnpm db:functions`. CREATE OR REPLACE — safe to re-run.
 
-DROP FUNCTION IF EXISTS get_study_profile_matches(UUID, INT);
+-- Best shared subject pair wins. Availability 70%, shared subject 25%, country 5%.
+-- Exact half-hours count fully. Adjacent slots count at 40% and one hour at 15%.
 
 CREATE OR REPLACE FUNCTION get_study_profile_matches(target_user_id UUID, p_limit INT DEFAULT 50)
 RETURNS TABLE (
@@ -86,10 +87,17 @@ BEGIN
             ) / tp.total_slots) AS availability_compatibility
         FROM "public"."study_profiles" sp
         JOIN "public"."users" u ON sp.user_id = u.id
-        CROSS JOIN target_profiles tp
+        JOIN target_profiles tp ON tp.subject_id = sp.subject_id
         WHERE u.id <> target_user_id
           AND sp.active = true
           AND u.profile_visible = true
+          AND u.onboarded_at IS NOT NULL
+          AND NOT EXISTS (
+              SELECT 1 FROM "public"."connections" prior
+              WHERE prior.status IN ('accepted', 'blocked')
+                AND ((prior.requester_id = target_user_id AND prior.addressee_id = u.id)
+                  OR (prior.addressee_id = target_user_id AND prior.requester_id = u.id))
+          )
           AND u.gender = target_gender
           AND u.languages && target_languages
     ),
@@ -103,6 +111,7 @@ BEGIN
                 4
             ) AS pair_score
         FROM profile_pair_scores
+        WHERE availability_compatibility > 0
     ),
     top_matches AS (
         SELECT

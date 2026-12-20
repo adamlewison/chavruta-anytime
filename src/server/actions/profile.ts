@@ -156,13 +156,14 @@ export async function sendEmailChangeCode(
       expires,
     });
 
-    await resend().emails.send({
+    const delivery = await resend().emails.send({
       from: RESEND_FROM,
       to: normalized,
       subject: "Verify your new email — ChavrutaAnytime",
       text: `Your verification code is: ${code}\n\nThis code expires in ${EMAIL_CHANGE_TTL_MINUTES} minutes.\n\nIf you did not request this, you can ignore this email.`,
     });
 
+    if (delivery.error) return { success: false, error: "Email delivery failed. Please try again." };
     return { success: true };
   } catch (error) {
     console.error("sendEmailChangeCode error:", error);

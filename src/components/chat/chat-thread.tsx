@@ -24,6 +24,7 @@ interface ChatThreadProps {
   currentUserId: string;
   otherUser: { name: string | null; image: string | null; profileHref: string | null };
   isChabura?: boolean;
+  scheduleHref?: string;
   initialMessages: Message[];
 }
 
@@ -31,6 +32,7 @@ export function ChatThread({
   conversationId,
   currentUserId,
   otherUser,
+  scheduleHref,
   isChabura = false,
   initialMessages,
 }: ChatThreadProps) {
@@ -65,7 +67,7 @@ export function ChatThread({
   // Mark read on mount and when conversation changes
   useEffect(() => {
     markConversationRead(conversationId).catch(() => {});
-  }, [conversationId]);
+  }, [conversationId, fetchedMessages.length]);
 
   // Scroll to bottom on new messages
   useEffect(() => {
@@ -138,6 +140,7 @@ export function ChatThread({
             <p className="text-sm font-medium">{otherUser.name ?? "Partner"}</p>
           </>
         )}
+        {scheduleHref && <Button size="sm" asChild className="ml-auto"><Link href={scheduleHref}>Schedule</Link></Button>}
       </div>
 
       {/* Messages */}

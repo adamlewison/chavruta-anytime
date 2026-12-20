@@ -1,5 +1,6 @@
 "use server";
 
+import { allowsNotice } from "@/server/notify";
 import { auth } from "@/server/auth";
 import { db } from "@/db";
 import { messages, conversationMembers, notifications, users } from "@/db/schema";
@@ -76,6 +77,7 @@ export async function sendMessage(
       );
 
     for (const member of otherMembers) {
+      if (!await allowsNotice(member.userId, "message_received")) continue;
       // Only create if there isn't already an unread message_received for this conversation
       // (avoids flooding; poll will pick up new messages directly)
       const [existing] = await db()
@@ -133,6 +135,11 @@ export async function markConversationRead(
           eq(conversationMembers.userId, userId),
         ),
       );
+    await db().update(notifications).set({ readAt: new Date() }).where(and(
+      eq(notifications.userId, userId), eq(notifications.type, "message_received"),
+      sql`${notifications.payload}->>'conversationId' = ${conversationId}`,
+      sql`${notifications.readAt} IS NULL`,
+    ));
   } catch (error) {
     console.error("markConversationRead error:", error);
   }

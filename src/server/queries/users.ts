@@ -1,6 +1,6 @@
 import { db } from "@/db";
-import { users, accounts, subjects, userSubjects } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { users, accounts, subjects, studyProfiles } from "@/db/schema";
+import { and, eq } from "drizzle-orm";
 
 /**
  * Reads of the signed-in user's own record, used by the settings pages.
@@ -104,7 +104,7 @@ export async function getOwnProfile(userId: string) {
 export async function getUserSubjectNames(userId: string) {
   return db()
     .select({ name: subjects.name })
-    .from(userSubjects)
-    .innerJoin(subjects, eq(userSubjects.subjectId, subjects.id))
-    .where(eq(userSubjects.userId, userId));
+    .from(studyProfiles)
+    .innerJoin(subjects, eq(studyProfiles.subjectId, subjects.id))
+    .where(and(eq(studyProfiles.userId, userId), eq(studyProfiles.active, true)));
 }

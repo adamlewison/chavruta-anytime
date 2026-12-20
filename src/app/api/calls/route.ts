@@ -2,12 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/server/auth";
 import {
   getOccurrenceCallId,
-  getOccurrenceForCallStart,
-  getSessionAccessInfo,
+  getCallPageDetail,
   getActiveCall,
   getCallById,
 } from "@/server/queries/calls";
-import { getChaburaMembershipRole } from "@/server/queries/chaburas";
+import { uuid } from "@/domain/schemas/common";
 import { upsertActiveCall, claimOccurrenceCall, endCall } from "@/server/actions/calls";
 
 // GET /api/calls?occurrenceId=xxx
@@ -22,7 +21,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "occurrenceId is required" }, { status: 400 });
   }
 
-  const occurrence = await getOccurrenceCallId(occurrenceId);
+  const occurrence = await getCallPageDetail(occurrenceId, session.user.id);
 
   if (!occurrence) {
     return NextResponse.json({ error: "Occurrence not found" }, { status: 404 });
@@ -50,26 +49,10 @@ export async function POST(req: NextRequest) {
   }
 
   // Load occurrence + its parent session to check membership
-  const occurrence = await getOccurrenceForCallStart(occurrenceId);
+  const occurrence = await getCallPageDetail(occurrenceId, session.user.id);
 
   if (!occurrence) {
     return NextResponse.json({ error: "Occurrence not found" }, { status: 404 });
-  }
-
-  const ls = await getSessionAccessInfo(occurrence.sessionId);
-
-  if (!ls) {
-    return NextResponse.json({ error: "Session not found" }, { status: 404 });
-  }
-
-  // Verify access: creator always allowed; chabura sessions check membership
-  const isCreator = ls.createdById === session.user.id;
-  if (!isCreator && ls.chaburaId) {
-    const role = await getChaburaMembershipRole(ls.chaburaId, session.user.id);
-
-    if (!role || role === "pending") {
-      return NextResponse.json({ error: "Not authorised for this session" }, { status: 403 });
-    }
   }
 
   // If there's already an active call, return it so the caller can join instead
@@ -115,10 +98,14 @@ export async function PATCH(req: NextRequest) {
   }
 
   const { callId } = await req.json();
-  if (!callId) {
+  if (!uuid.safeParse(callId).success) {
     return NextResponse.json({ error: "callId is required" }, { status: 400 });
   }
 
+  const call = await getCallById(callId);
+  if (!call || call.startedBy !== session.user.id) {
+    return NextResponse.json({ error: "Call unavailable" }, { status: 403 });
+  }
   await endCall(callId);
 
   return NextResponse.json({ success: true });

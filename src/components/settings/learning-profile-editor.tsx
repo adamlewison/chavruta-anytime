@@ -14,7 +14,6 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { popcountHours } from "@/domain/availability";
-import type { PresetKey } from "@/components/settings/learning-profile-bitmap";
 import { LearningProfileAvailabilityStep } from "@/components/settings/learning-profile-availability-step";
 import type { SubjectOption } from "@/server/actions/study-profiles";
 import { cn } from "@/lib/utils";
@@ -52,7 +51,6 @@ interface LearningProfileEditorProps {
   closeSheet: () => void;
   goNext: () => void;
   goBack: () => void;
-  applyBitmapPreset: (key: PresetKey) => void;
   handleSave: () => void;
 }
 
@@ -68,7 +66,6 @@ export function LearningProfileEditor({
   closeSheet,
   goNext,
   goBack,
-  applyBitmapPreset,
   handleSave,
 }: LearningProfileEditorProps) {
   const selectedSubject = subjects.find((s) => s.id === form.subjectId);
@@ -166,7 +163,6 @@ export function LearningProfileEditor({
               bitmap={form.bitmap}
               timezone={timezone}
               onBitmapChange={(bitmap) => setForm((f) => ({ ...f, bitmap }))}
-              applyBitmapPreset={applyBitmapPreset}
             />
           )}
 

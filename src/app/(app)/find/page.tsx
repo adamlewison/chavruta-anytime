@@ -24,7 +24,7 @@ export default async function FindPage() {
   }
 
   const [matches, myChaburaIds, { profiles }] = await Promise.all([
-    getStudyMatchesForCurrentUser(),
+    getStudyMatchesForCurrentUser().catch(() => null),
     getUserChaburaMembershipIds(session.user.id),
     getStudyProfiles(),
   ]);
@@ -33,9 +33,11 @@ export default async function FindPage() {
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-6 space-y-6">
-      <h1 className="text-2xl font-bold text-foreground">Find</h1>
+      <h1 className="font-serif text-4xl">Find a study partner</h1>
+      <p className="text-muted-foreground">Explore shared subjects and study times, or join a group.</p>
+      {matches === null && <p role="alert">We couldn’t load your matches. Reload to try again.</p>}
       <FindPageTabs
-        chavrutaMatches={matches}
+        chavrutaMatches={matches ?? []} matchesUnavailable={matches === null}
         chaburas={chaburas}
         profiles={profiles}
       />

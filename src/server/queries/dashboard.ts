@@ -134,6 +134,7 @@ export async function getDashboardSessions(
       .where(
         and(
           sessionFilter,
+          eq(learningSessions.status, "active"),
           eq(sessionOccurrences.status, "scheduled"),
           gt(sessionOccurrences.startsAt, now.toJSDate()),
           lt(sessionOccurrences.startsAt, sevenDaysFromNow.toJSDate()),
@@ -146,6 +147,7 @@ export async function getDashboardSessions(
       .where(
         and(
           sessionFilter,
+          eq(learningSessions.status, "active"),
           eq(sessionOccurrences.status, "scheduled"),
           lte(sessionOccurrences.startsAt, now.toJSDate()),
           gte(sessionOccurrences.endsAt, now.toJSDate()),

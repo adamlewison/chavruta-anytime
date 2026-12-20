@@ -56,6 +56,7 @@ export default async function DashboardPage({
 
     const connIds = connectionRows.map((c) => c.id);
     myChavrutas = connectionRows.slice(0, 6).map((c) => ({
+      connectionId: c.id,
       userId: c.chavrutaUserId,
       name: c.name,
       image: c.image,
@@ -71,9 +72,10 @@ export default async function DashboardPage({
     activeChaburas = chaburas;
   } catch (error) {
     console.error("Dashboard query error:", error);
+    throw error;
   }
 
-  const hour = now.hour;
+  const hour = now.setZone(tz).hour;
   const greeting = hour < 12 ? "Boker tov" : hour < 18 ? "Shalom" : "Erev tov";
 
   return (

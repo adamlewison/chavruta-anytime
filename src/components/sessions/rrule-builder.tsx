@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useEffect } from "react";
+import { weeklyDates } from "@/domain/weekly-schedule";
 import { RRule, Weekday } from "rrule";
 import { DateTime } from "luxon";
 import { Input } from "@/components/ui/input";
@@ -16,7 +17,7 @@ import { cn } from "@/lib/utils";
 
 interface RRuleBuilderProps {
   value: { rrule: string; dtstart: string; timezone: string } | null;
-  onChange: (value: { rrule: string; dtstart: string; timezone: string }) => void;
+  onChange: (value: { rrule: string; dtstart: string; timezone: string } | null) => void;
   timezone: string;
 }
 
@@ -34,61 +35,36 @@ const HOURS = Array.from({ length: 12 }, (_, i) => i + 1);
 const MINUTES = [0, 15, 30, 45];
 
 export function RRuleBuilder({ value, onChange, timezone }: RRuleBuilderProps) {
-  const [selectedDays, setSelectedDays] = useState<Weekday[]>([RRule.MO]);
-  const [hour, setHour] = useState(7);
-  const [minute, setMinute] = useState(0);
-  const [ampm, setAmpm] = useState<"AM" | "PM">("PM");
-  const [startDate, setStartDate] = useState(
-    DateTime.now().setZone(timezone).toFormat("yyyy-MM-dd")
-  );
+  const [initial] = useState(() => value
+    ? DateTime.fromISO(value.dtstart, { zone: timezone })
+    : DateTime.now().setZone(timezone).set({ hour: 19, minute: 0 }));
+  const [selectedDays, setSelectedDays] = useState<Weekday[]>(() => {
+    const days = value && RRule.fromString(value.rrule).options.byweekday;
+    return days?.length ? DAYS.filter(d => days.includes(d.value.weekday)).map(d => d.value) : [RRule.MO];
+  });
+  const [hour, setHour] = useState(initial.hour % 12 || 12);
+  const [minute, setMinute] = useState(initial.minute);
+  const [ampm, setAmpm] = useState<"AM" | "PM">(initial.hour >= 12 ? "PM" : "AM");
+  const [startDate, setStartDate] = useState(initial.toFormat("yyyy-MM-dd"));
   const hour24 = useMemo(() => {
     if (ampm === "AM") return hour === 12 ? 0 : hour;
     return hour === 12 ? 12 : hour + 12;
   }, [hour, ampm]);
 
-  const rule = useMemo(() => {
-    const dtstart = DateTime.fromISO(
-      `${startDate}T${String(hour24).padStart(2, "0")}:${String(minute).padStart(2, "0")}:00`,
-      { zone: timezone }
-    ).toUTC().toJSDate();
-
-    return new RRule({
-      dtstart,
-      freq: RRule.WEEKLY,
-      interval: 1,
-      byweekday: selectedDays,
-    });
+  const schedule = useMemo(() => {
+    const date = DateTime.fromISO(startDate, { zone: timezone }).set({ hour: hour24, minute });
+    const dtstart = date.toUTC().toISO();
+    if (!dtstart || !selectedDays.length || date.hour !== hour24) return null;
+    const rrule = new RRule({ freq: RRule.WEEKLY, byweekday: selectedDays }).toString();
+    return { rrule, dtstart, timezone };
   }, [selectedDays, hour24, minute, startDate, timezone]);
 
-  const nextDates = useMemo(() => {
-    try {
-      return rule.all((_, i) => i < 5).map((d) =>
-        DateTime.fromJSDate(d).setZone(timezone).toFormat("EEE, MMM d 'at' h:mm a")
-      );
-    } catch {
-      return [];
-    }
-  }, [rule, timezone]);
+  const nextDates = useMemo(() => schedule
+    ? weeklyDates(schedule.rrule, new Date(schedule.dtstart), timezone, new Date(), 5)
+      .map(d => DateTime.fromJSDate(d, { zone: timezone }).toFormat("EEE, MMM d 'at' h:mm a"))
+    : [], [schedule, timezone]);
 
-  const emitChange = useCallback(() => {
-    const dtstart = DateTime.fromISO(
-      `${startDate}T${String(hour24).padStart(2, "0")}:${String(minute).padStart(2, "0")}:00`,
-      { zone: timezone }
-    ).toISO()!;
-
-    onChange({ rrule: rule.toString(), dtstart, timezone });
-  }, [rule, startDate, hour24, minute, timezone, onChange]);
-
-  // Auto-emit whenever the schedule changes
-  useMemo(() => {
-    const dtstart = DateTime.fromISO(
-      `${startDate}T${String(hour24).padStart(2, "0")}:${String(minute).padStart(2, "0")}:00`,
-      { zone: timezone }
-    ).toISO();
-    if (!dtstart) return;
-    onChange({ rrule: rule.toString(), dtstart, timezone });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rule]);
+  useEffect(() => { onChange(schedule); }, [onChange, schedule]);
 
   const toggleDay = (day: Weekday) => {
     setSelectedDays((prev) =>
@@ -107,6 +83,7 @@ export function RRuleBuilder({ value, onChange, timezone }: RRuleBuilderProps) {
             <button
               key={label}
               type="button"
+              aria-pressed={selectedDays.includes(day)}
               onClick={() => toggleDay(day)}
               className={cn(
                 "w-10 h-10 rounded-full text-sm font-medium border transition-colors",

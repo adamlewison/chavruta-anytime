@@ -15,7 +15,7 @@ export const createSessionSchema = z
     timezone,
   })
   .refine(
-    (d) => (d.type === "chavruta" ? !!d.chavrutaPairId : !!d.chaburaId),
+    (d) => (d.type === "chavruta" ? !!d.chavrutaPairId && !d.chaburaId : !!d.chaburaId && !d.chavrutaPairId),
     "A chavruta session needs chavrutaPairId; a chabura session needs chaburaId",
   );
 

@@ -1,5 +1,6 @@
 "use server";
 
+import { notify } from "@/server/notify";
 import { auth } from "@/server/auth";
 import { db } from "@/db";
 import {
@@ -8,14 +9,13 @@ import {
   sessionParticipants,
   sessionOccurrenceParticipants,
   connections,
-  notifications,
   subjects,
   chaburaMembers,
   users,
 } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { nanoid } from "nanoid";
-import { RRule } from "rrule";
+import { weeklyDates } from "@/domain/weekly-schedule";
 import { createSessionSchema } from "@/domain/schemas/sessions";
 import { firstError } from "@/domain/schemas/common";
 
@@ -36,12 +36,14 @@ async function resolveSessionParticipants(
   if (type === "chavruta" && chavrutaPairId) {
     const [conn] = await db()
       .select({
+        status: connections.status,
         requesterId: connections.requesterId,
         addresseeId: connections.addresseeId,
       })
       .from(connections)
       .where(eq(connections.id, chavrutaPairId));
-    if (conn) {
+    if (conn?.status !== "accepted" || ![conn.requesterId, conn.addresseeId].includes(creatorId)) return [];
+    {
       const otherId =
         conn.requesterId === creatorId ? conn.addresseeId : conn.requesterId;
       participants.push({ userId: otherId, role: "participant" });
@@ -51,6 +53,7 @@ async function resolveSessionParticipants(
       .select({ userId: chaburaMembers.userId, role: chaburaMembers.role })
       .from(chaburaMembers)
       .where(eq(chaburaMembers.chaburaId, chaburaId));
+    if (!members.some(m => m.userId === creatorId && m.role === "rosh")) return [];
     for (const m of members) {
       if (m.userId !== creatorId && m.role !== "pending") {
         participants.push({ userId: m.userId, role: m.role });
@@ -115,15 +118,28 @@ export async function createSession(data: {
     const userId = session.user.id;
     const meetUrl = `https://meet.jit.si/ChavrutaAnytime-${nanoid(16)}`;
 
-    // Resolve subject slug → UUID
+    data = parsed.data;
     const [subjectRow] = await db()
       .select({ id: subjects.id })
       .from(subjects)
-      .where(eq(subjects.slug, data.subjectId));
+      .where(eq(subjects.id, data.subjectId));
 
     if (!subjectRow) {
       return { success: false, error: "Invalid subject" };
     }
+
+    // Resolve all participants (creator + partner/members)
+    const participants = await resolveSessionParticipants(
+      data.type,
+      data.chavrutaPairId,
+      data.chaburaId,
+      userId,
+    );
+
+    if (!participants.length) return { success: false, error: "You cannot schedule for this group or connection." };
+
+    const occurrences = weeklyDates(data.rrule, new Date(data.dtstart), data.timezone, new Date());
+    if (!occurrences.length) return { success: false, error: "Choose a weekly schedule with a valid day and time." };
 
     // Insert learning session
     const [learningSession] = await db()
@@ -144,19 +160,7 @@ export async function createSession(data: {
       .returning();
 
     // Generate first 12 occurrences using rrule
-    const rule = new RRule({
-      ...RRule.parseString(data.rrule),
-      dtstart: new Date(data.dtstart),
-    });
-    const occurrences = rule.all((_, i) => i < 12);
 
-    // Resolve all participants (creator + partner/members)
-    const participants = await resolveSessionParticipants(
-      data.type,
-      data.chavrutaPairId,
-      data.chaburaId,
-      userId,
-    );
 
     // Populate session_participants
     await addSessionParticipants(learningSession.id, participants);
@@ -198,9 +202,7 @@ export async function createSession(data: {
     // Notify all non-creator participants
     for (const p of participants) {
       if (p.userId === userId) continue;
-      await db()
-        .insert(notifications)
-        .values({
+      await notify({
           userId: p.userId,
           type: "session_invite",
           payload: {

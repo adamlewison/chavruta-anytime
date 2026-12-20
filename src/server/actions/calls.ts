@@ -1,4 +1,4 @@
-"use server";
+import "server-only";
 
 import { db } from "@/db";
 import { calls, sessionOccurrences } from "@/db/schema";

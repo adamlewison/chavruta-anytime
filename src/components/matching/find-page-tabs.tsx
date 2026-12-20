@@ -15,6 +15,7 @@ import type { StudyProfileRow } from "@/server/actions/study-profiles";
 type PublicChaburaResult = Awaited<ReturnType<typeof listDiscoverChaburas>>[number];
 
 interface FindPageTabsProps {
+  matchesUnavailable?: boolean;
   chavrutaMatches: FullStudyMatchResult[];
   chaburas: PublicChaburaResult[];
   profiles: StudyProfileRow[];
@@ -42,6 +43,7 @@ function ChaburaSkeletons() {
 }
 
 export function FindPageTabs({
+  matchesUnavailable,
   chavrutaMatches,
   chaburas,
   profiles,
@@ -82,7 +84,7 @@ export function FindPageTabs({
         <TabsList className="!w-full !h-auto !p-1.5 gap-1.5 my-4 items-stretch">
           <TabsTrigger
             value="chavruta"
-            className="flex-col gap-1.5 !h-auto !min-h-[7rem] !whitespace-normal !py-4 !px-3"
+            className="flex-col gap-1.5 !h-auto !min-h-[4.5rem] !whitespace-normal !py-4 !px-3"
           >
             <Users2 className="!size-6 shrink-0" />
             <span className="font-semibold text-sm">Chavruta</span>
@@ -92,7 +94,7 @@ export function FindPageTabs({
           </TabsTrigger>
           <TabsTrigger
             value="chabura"
-            className="flex-col gap-1.5 !h-auto !min-h-[7rem] !whitespace-normal !py-4 !px-3"
+            className="flex-col gap-1.5 !h-auto !min-h-[4.5rem] !whitespace-normal !py-4 !px-3"
           >
             <Users className="!size-6 shrink-0" />
             <span className="font-semibold text-sm">Chabura</span>
@@ -103,7 +105,7 @@ export function FindPageTabs({
         </TabsList>
 
         <TabsContent value="chavruta" className="mt-4">
-          {profiles.length === 0 ? (
+          {matchesUnavailable ? null : profiles.length === 0 ? (
             <EmptyState
               heading="Create a study profile to get matched"
               description="A study profile tells us what you want to learn and when you're available, so we can find you the right chavruta."
@@ -121,9 +123,9 @@ export function FindPageTabs({
             </div>
           ) : (
             <EmptyState
-              heading="We need more learners like you"
-              description="No matches found yet. Invite a friend so we can grow the beis medrash."
-              action={{ label: "Invite a Friend", href: "/settings" }}
+              heading="No shared study times yet"
+              description="Try adding another time or subject. You can also explore groups in the Chabura tab."
+              action={{ label: "Edit learning profiles", href: "/settings/learning-profiles" }}
               letter="ל"
             />
           )}

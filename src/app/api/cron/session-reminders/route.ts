@@ -4,7 +4,7 @@ import { listOccurrencesStartingSoon } from "@/server/queries/sessions";
 import { hasSessionStartingSoonNotification } from "@/server/queries/notifications";
 import { getConnectionPair } from "@/server/queries/connections";
 import { listChaburaMemberIds } from "@/server/queries/chaburas";
-import { createNotification } from "@/server/actions/notifications";
+import { notify } from "@/server/notify";
 
 export async function POST(request: NextRequest) {
   // Verify CRON_SECRET
@@ -51,13 +51,12 @@ export async function POST(request: NextRequest) {
 
     // Create notifications for all participants
     for (const userId of participantIds) {
-      await createNotification(userId, "session_starting_soon", {
+      if (await notify({userId, type: "session_starting_soon", payload: {
         occurrenceId: occurrence.id,
         sessionId: session.id,
         title: session.title,
         startsAt: occurrence.startsAt.toISOString(),
-      });
-      created++;
+      }})) created++;
     }
   }
 

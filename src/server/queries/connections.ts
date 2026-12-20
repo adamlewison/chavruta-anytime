@@ -65,6 +65,7 @@ export async function getConnectionForUser(connectionId: string, userId: string)
   const [row] = await db()
     .select({
       id: connections.id,
+      status: connections.status,
       requesterId: connections.requesterId,
       addresseeId: connections.addresseeId,
     })

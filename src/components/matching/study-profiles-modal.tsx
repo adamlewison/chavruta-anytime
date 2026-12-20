@@ -14,7 +14,7 @@ import {
   bitmapToString,
   stringToBitmap,
   computeUtcString,
-} from "@/components/settings/learning-profile-bitmap";
+} from "@/domain/study-availability";
 import { StudyProfileFormFields } from "@/components/matching/study-profile-form-fields";
 import { StudyProfileListRow } from "@/components/matching/study-profile-list-row";
 import {

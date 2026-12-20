@@ -22,19 +22,19 @@
   --danger: #EF4444;
 
   /* Mapped for components */
-  --background: #FFFFFF;
+  --background: #FAFAF8;
   --foreground: #1E293B;
   --card: #FFFFFF;
   --card-foreground: #1E293B;
   --popover: #FFFFFF;
   --popover-foreground: #1E293B;
-  --primary: #3D85C6;
+  --primary: #216082;
   --primary-foreground: #FFFFFF;
   --secondary: #F8FAFC;
   --secondary-foreground: #1E293B;
   --muted: #F8FAFC;
   --muted-foreground: #64748B;
-  --accent: #F69240;
+  --accent: #B54C16;
   --accent-foreground: #FFFFFF;
   --destructive: #EF4444;
   --destructive-foreground: #FFFFFF;

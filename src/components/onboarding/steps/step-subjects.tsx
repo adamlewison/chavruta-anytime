@@ -4,28 +4,20 @@ import { cn } from "@/lib/utils";
 import type { OnboardingData } from "@/components/onboarding/types";
 
 interface StepSubjectsProps {
+  subjects: { id: string; name: string; hebrew: string | null }[];
   data: OnboardingData;
   onChange: (updates: Partial<OnboardingData>) => void;
 }
 
-const SUBJECTS = [
-  { slug: "chumash", name: "Chumash", hebrew: "חומש" },
-  { slug: "nach", name: "Nach", hebrew: 'נ"ך' },
-  { slug: "mishna", name: "Mishna", hebrew: "משנה" },
-  { slug: "gemara", name: "Gemara", hebrew: "גמרא" },
-  { slug: "mussar", name: "Mussar", hebrew: "מוסר" },
-  { slug: "chasidus", name: "Chasidus", hebrew: "חסידות" },
-];
-
-export function StepSubjects({ data, onChange }: StepSubjectsProps) {
+export function StepSubjects({ subjects, data, onChange }: StepSubjectsProps) {
   const selected = new Set(data.subjects);
 
-  const toggle = (slug: string) => {
+  const toggle = (id: string) => {
     const next = new Set(selected);
-    if (next.has(slug)) {
-      next.delete(slug);
+    if (next.has(id)) {
+      next.delete(id);
     } else {
-      next.add(slug);
+      next.add(id);
     }
     onChange({ subjects: Array.from(next) });
   };
@@ -41,14 +33,15 @@ export function StepSubjects({ data, onChange }: StepSubjectsProps) {
         </p>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
-        {SUBJECTS.map((subject) => {
-          const isSelected = selected.has(subject.slug);
+      <div className="grid grid-cols-2 gap-3 max-h-[48vh] overflow-y-auto p-1">
+        {subjects.map((subject) => {
+          const isSelected = selected.has(subject.id);
           return (
             <button
-              key={subject.slug}
+              key={subject.id}
+              aria-pressed={isSelected}
               type="button"
-              onClick={() => toggle(subject.slug)}
+              onClick={() => toggle(subject.id)}
               className={cn(
                 "flex flex-col items-center gap-1 rounded-xl border-2 px-4 py-4 text-center transition-all",
                 isSelected

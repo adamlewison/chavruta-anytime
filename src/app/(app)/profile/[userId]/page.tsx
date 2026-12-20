@@ -2,12 +2,10 @@ import type { Metadata } from "next";
 import { cache } from "react";
 import { redirect, notFound } from "next/navigation";
 import { auth } from "@/server/auth";
-import { getPublicProfileWithAvailability, listUserSubjectsWithHebrew } from "@/server/queries/profile";
-import { getUserAvailabilityAndTimezone } from "@/server/queries/users";
+import { getSharedAvailability, getPublicProfileWithAvailability, listUserSubjectsWithHebrew } from "@/server/queries/profile";
 import { getConnectionBetween } from "@/server/queries/connections";
 import { listUserDmConversationIds, isConversationMember } from "@/server/queries/messages";
 import { listChavrutaSessions } from "@/server/queries/sessions";
-import { expandToUtcWeek, overlap, getNextSundayUtc } from "@/domain/availability";
 import { ProfileView, type ProfileConnectionState, type OverlapData } from "@/components/profile/profile-view";
 
 const getViewedUser = cache(getPublicProfileWithAvailability);
@@ -61,27 +59,7 @@ export default async function UserProfilePage({
     viewedUser = viewedUserRow;
     viewedUserSubjects = await listUserSubjectsWithHebrew(userId);
 
-    const currentUser = await getUserAvailabilityAndTimezone(session.user.id);
-
-    if (
-      currentUser?.availability &&
-      currentUser?.timezone &&
-      viewedUser.availability &&
-      viewedUser.timezone
-    ) {
-      const weekStart = getNextSundayUtc();
-      const currentUtc = expandToUtcWeek(
-        new Uint8Array(currentUser.availability),
-        currentUser.timezone,
-        weekStart,
-      );
-      const viewedUtc = expandToUtcWeek(
-        new Uint8Array(viewedUser.availability),
-        viewedUser.timezone,
-        weekStart,
-      );
-      overlapData = overlap(currentUtc, viewedUtc);
-    }
+    overlapData = await getSharedAvailability(session.user.id, userId);
 
     // Look up connection state
     const conn = await getConnectionBetween(session.user.id, userId);

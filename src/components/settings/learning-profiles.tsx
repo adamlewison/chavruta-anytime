@@ -19,9 +19,7 @@ import {
   bitmapToString,
   stringToBitmap,
   computeUtcString,
-  type PresetKey,
-  buildPresetBitmap,
-} from "@/components/settings/learning-profile-bitmap";
+} from "@/domain/study-availability";
 import {
   LearningProfileEditor,
   type EditorStep,
@@ -98,9 +96,6 @@ export function LearningProfiles({
     setStep((s) => Math.max(s - 1, 1) as EditorStep);
   }
 
-  function applyBitmapPreset(key: PresetKey) {
-    setForm((f) => ({ ...f, bitmap: buildPresetBitmap(key) }));
-  }
 
   function handleSave() {
     const availabilityLocal = bitmapToString(form.bitmap);
@@ -281,7 +276,6 @@ export function LearningProfiles({
         closeSheet={closeSheet}
         goNext={goNext}
         goBack={goBack}
-        applyBitmapPreset={applyBitmapPreset}
         handleSave={handleSave}
       />
     </Card>

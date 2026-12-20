@@ -54,9 +54,11 @@ function SortIcon({ sorted }: { sorted: false | "asc" | "desc" }) {
 }
 
 export function OccurrencesTable({
+  viewerZone,
   occurrences,
   isOwner,
 }: {
+  viewerZone: string;
   occurrences: OccurrenceRow[];
   isOwner: boolean;
 }) {
@@ -105,7 +107,7 @@ export function OccurrencesTable({
         </button>
       ),
       cell: ({ row }) => {
-        const dt = DateTime.fromISO(row.original.startsAt).toLocal();
+        const dt = DateTime.fromISO(row.original.startsAt).setZone(viewerZone);
         return (
           <div>
             <p className="font-medium">{dt.toFormat("EEE, MMM d, yyyy")}</p>
@@ -120,8 +122,8 @@ export function OccurrencesTable({
       id: "time",
       header: () => <span className="text-muted-foreground">Time</span>,
       cell: ({ row }) => {
-        const start = DateTime.fromISO(row.original.startsAt).toLocal();
-        const end = DateTime.fromISO(row.original.endsAt).toLocal();
+        const start = DateTime.fromISO(row.original.startsAt).setZone(viewerZone);
+        const end = DateTime.fromISO(row.original.endsAt).setZone(viewerZone);
         return (
           <span className="text-muted-foreground text-sm">
             {start.toFormat("h:mm a")}–{end.toFormat("h:mm a ZZZZ")}

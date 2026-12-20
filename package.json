@@ -13,6 +13,7 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
+    "test:browser": "node scripts/browser-test.mjs",
     "check:arch": "node scripts/check-architecture.mjs",
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm check:arch",
     "prepare": "husky",

@@ -1,3 +1,4 @@
+import { getConnectionBetween } from "@/server/queries/connections";
 import { redirect, notFound } from "next/navigation";
 import { auth } from "@/server/auth";
 import {
@@ -26,6 +27,7 @@ export default async function ConversationPage({
   let chatThreadProps: {
     conversationId: string;
     currentUserId: string;
+    scheduleHref?: string;
     otherUser: { name: string | null; image: string | null; profileHref: string | null };
     isChabura: boolean;
     initialMessages: {
@@ -43,6 +45,7 @@ export default async function ConversationPage({
 
     if (!row) notFound();
 
+    let scheduleHref: string | undefined;
     let displayName: string | null = null;
     let displayImage: string | null = null;
 
@@ -52,6 +55,8 @@ export default async function ConversationPage({
       const otherMemberId = await getOtherDmMember(conversationId, userId);
 
       if (otherMemberId) {
+        const pair = await getConnectionBetween(userId, otherMemberId);
+        if (pair?.status === "accepted") scheduleHref = `/sessions/new?with=${pair.id}`;
         const otherUser = await getUserHeader(otherMemberId);
         displayName = otherUser?.name ?? null;
         displayImage = otherUser?.image ?? null;
@@ -74,6 +79,7 @@ export default async function ConversationPage({
     chatThreadProps = {
       conversationId,
       currentUserId: userId,
+      scheduleHref,
       otherUser: { name: displayName, image: displayImage, profileHref },
       isChabura: row.convType === "chabura",
       initialMessages: serialised,

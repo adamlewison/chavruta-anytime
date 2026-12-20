@@ -1,3 +1,4 @@
+import { listSubjectOptions } from "@/server/queries/subjects";
 import { redirect } from "next/navigation";
 import { auth } from "@/server/auth";
 import { getOwnProfile } from "@/server/queries/users";
@@ -24,6 +25,7 @@ export default async function OnboardingPage({
   return (
     <OnboardingWizard
       initialStep={currentStep}
+      subjects={await listSubjectOptions()}
       prefill={{
         name: profile?.name ?? session?.user?.name ?? "",
         bio: profile?.bio ?? "",

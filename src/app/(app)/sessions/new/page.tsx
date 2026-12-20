@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { auth } from "@/server/auth";
-import { listSubjectSlugs } from "@/server/queries/subjects";
+import { listSubjectOptions } from "@/server/queries/subjects";
 import { getUserTimezone, getUserHeader } from "@/server/queries/users";
 import { getChaburaContextInfo } from "@/server/queries/chaburas";
 import { getConnectionForUser } from "@/server/queries/connections";
@@ -27,7 +27,7 @@ export default async function NewSessionPage({
   const connectionId = typeof params.with === "string" ? params.with : undefined;
 
   const [allSubjects, userTimezone, sessionContext] = await Promise.all([
-    listSubjectSlugs(),
+    listSubjectOptions(),
 
     getUserTimezone(session.user.id),
 
@@ -39,7 +39,7 @@ export default async function NewSessionPage({
       }
       if (connectionId) {
         const conn = await getConnectionForUser(connectionId, session.user.id);
-        if (!conn) return null;
+        if (conn?.status !== "accepted") return null;
         const partnerId =
           conn.requesterId === session.user.id ? conn.addresseeId : conn.requesterId;
         const partner = await getUserHeader(partnerId);

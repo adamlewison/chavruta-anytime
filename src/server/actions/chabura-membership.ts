@@ -1,5 +1,6 @@
 "use server";
 
+import { notify } from "@/server/notify";
 import { auth } from "@/server/auth";
 import { db } from "@/db";
 import {
@@ -7,7 +8,6 @@ import {
   chaburaMembers,
   conversations,
   conversationMembers,
-  notifications,
   users,
 } from "@/db/schema";
 import { eq, and } from "drizzle-orm";
@@ -87,7 +87,7 @@ export async function joinChabura(
           .from(users)
           .where(eq(users.id, userId));
 
-        await db().insert(notifications).values({
+        await notify({
           userId: chabura.roshChaburaId,
           type: "chabura_request",
           payload: {
@@ -251,7 +251,7 @@ export async function approveMember(
       .where(eq(chaburas.id, chaburaId));
 
     // Notify the user
-    await db().insert(notifications).values({
+    await notify({
       userId,
       type: "chabura_invite",
       payload: {

@@ -1,2 +1,2 @@
-export { GridPicker } from './grid-picker';
+export { TimePicker } from './time-picker';
 export { Heatmap } from './heatmap';

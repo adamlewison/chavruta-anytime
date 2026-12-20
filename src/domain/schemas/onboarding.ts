@@ -26,7 +26,7 @@ export const completeOnboardingSchema = z.object({
   languages: z.array(z.string().min(1).max(20)).min(1, "Select at least one language"),
   timezone,
   // Subject IDs only — proficiency levels are set later, not during onboarding.
-  subjects: z.array(uuid).min(1, "Select at least one subject"),
+  subjects: z.array(uuid).min(1, "Select at least one subject").max(100),
   availability: z
     .array(z.number().int().min(0).max(255))
     .refine(
@@ -34,3 +34,5 @@ export const completeOnboardingSchema = z.object({
       "Availability must be empty or exactly 42 bytes",
     ),
 });
+
+export const identitySchema = completeOnboardingSchema.pick({ name: true, bio: true, image: true });

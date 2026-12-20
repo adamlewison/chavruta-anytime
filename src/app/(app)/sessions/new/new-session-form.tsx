@@ -21,7 +21,7 @@ import { Loader2, ArrowLeft } from "lucide-react";
 import type { SessionContext } from "./types";
 
 interface Subject {
-  slug: string;
+  id: string;
   name: string;
 }
 
@@ -48,7 +48,7 @@ export function NewSessionForm({ subjects, userTimezone, sessionContext }: NewSe
 
   const [type, setType] = useState<"chavruta" | "chabura">(defaultType);
   const [title, setTitle] = useState("");
-  const [subjectSlug, setSubjectSlug] = useState("");
+  const [subjectId, setSubjectId] = useState("");
   const [durationHours, setDurationHours] = useState(1);
   const [durationMins, setDurationMins] = useState(0);
   const [schedule, setSchedule] = useState<{
@@ -62,7 +62,7 @@ export function NewSessionForm({ subjects, userTimezone, sessionContext }: NewSe
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!subjectSlug) { toast.error("Please select a subject"); return; }
+    if (!subjectId) { toast.error("Please select a subject"); return; }
     if (!title.trim()) { toast.error("Please enter a title"); return; }
     if (!schedule) { toast.error("Please set a schedule"); return; }
 
@@ -77,7 +77,7 @@ export function NewSessionForm({ subjects, userTimezone, sessionContext }: NewSe
         type === "chabura" && sessionContext?.type === "chabura"
           ? sessionContext.id
           : undefined,
-      subjectId: subjectSlug,
+      subjectId,
       title: title.trim(),
       rrule: schedule.rrule,
       dtstart: schedule.dtstart,
@@ -162,13 +162,13 @@ export function NewSessionForm({ subjects, userTimezone, sessionContext }: NewSe
         {/* Subject */}
         <div className="space-y-2">
           <Label htmlFor="subject">Subject</Label>
-          <Select value={subjectSlug} onValueChange={setSubjectSlug}>
+          <Select value={subjectId} onValueChange={setSubjectId}>
             <SelectTrigger id="subject" className="border-0 border-b rounded-none px-0 focus:ring-0 shadow-none">
               <SelectValue placeholder="Choose a subject…" />
             </SelectTrigger>
             <SelectContent>
               {subjects.map((s) => (
-                <SelectItem key={s.slug} value={s.slug}>
+                <SelectItem key={s.id} value={s.id}>
                   {s.name}
                 </SelectItem>
               ))}

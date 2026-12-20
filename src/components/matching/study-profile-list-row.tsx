@@ -4,7 +4,7 @@ import { ChevronDown, Trash2, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { popcountHours } from "@/domain/availability";
-import { stringToBitmap } from "@/components/settings/learning-profile-bitmap";
+import { stringToBitmap } from "@/domain/study-availability";
 import { StudyProfileFormFields } from "@/components/matching/study-profile-form-fields";
 import type { StudyProfileRow, SubjectOption } from "@/server/actions/study-profiles";
 import { cn } from "@/lib/utils";

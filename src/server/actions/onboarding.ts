@@ -2,9 +2,10 @@
 
 import { auth } from "@/server/auth";
 import { db } from "@/db";
-import { users, userSubjects, subjects } from "@/db/schema";
+import { users, studyProfiles, subjects } from "@/db/schema";
 import { eq, inArray } from "drizzle-orm";
-import { completeOnboardingSchema } from "@/domain/schemas/onboarding";
+import { bitmapToString, computeUtcString } from "@/domain/study-availability";
+import { identitySchema, completeOnboardingSchema } from "@/domain/schemas/onboarding";
 import { firstError } from "@/domain/schemas/common";
 
 export async function saveIdentityStep(data: {
@@ -16,6 +17,8 @@ export async function saveIdentityStep(data: {
     const session = await auth();
     if (!session?.user?.id) return { success: false, error: "Not authenticated" };
 
+    const identity = identitySchema.safeParse(data);
+    if (!identity.success) return { success: false, error: firstError(identity.error) };
     await db()
       .update(users)
       .set({
@@ -55,7 +58,24 @@ export async function completeOnboarding(data: {
 
     const userId = session.user.id;
 
-    // Update user profile
+    const ids = [...new Set(parsed.data.subjects)];
+    const options = await db().select({ id: subjects.id }).from(subjects)
+      .where(inArray(subjects.id, ids));
+    if (options.length !== ids.length) {
+      return { success: false, error: "Please choose your subjects again." };
+    }
+    const bitmap = data.availability.length ? Uint8Array.from(data.availability) : new Uint8Array(42);
+    const availabilityLocal = bitmapToString(bitmap);
+    const availabilityUtc = computeUtcString(bitmap, data.timezone);
+    const existing = await db().select({ id: studyProfiles.subjectId }).from(studyProfiles)
+      .where(eq(studyProfiles.userId, userId));
+    const missing = ids.filter(id => !existing.some(row => row.id === id));
+    if (missing.length) {
+      await db().insert(studyProfiles).values(missing.map(subjectId => ({
+        userId, subjectId, availabilityLocal, availabilityUtc,
+      })));
+    }
+
     await db()
       .update(users)
       .set({
@@ -67,35 +87,11 @@ export async function completeOnboarding(data: {
         postCode: data.postCode,
         languages: data.languages,
         timezone: data.timezone,
-        availability: Buffer.from(data.availability),
+        availability: Buffer.from(bitmap),
         onboardedAt: new Date(),
         updatedAt: new Date(),
       })
       .where(eq(users.id, userId));
-
-    // Delete existing user subjects and insert new ones
-    await db().delete(userSubjects).where(eq(userSubjects.userId, userId));
-
-    if (data.subjects.length > 0) {
-      // Resolve subject slugs to UUIDs
-      const subjectRows = await db()
-        .select({ id: subjects.id, slug: subjects.slug })
-        .from(subjects)
-        .where(inArray(subjects.slug, data.subjects));
-      const slugToId = new Map(subjectRows.map((r) => [r.slug, r.id]));
-
-      const rows = data.subjects
-        .filter((slug) => slugToId.has(slug))
-        .map((slug) => ({
-          userId,
-          subjectId: slugToId.get(slug)!,
-          level: "beginner" as const,
-        }));
-
-      if (rows.length > 0) {
-        await db().insert(userSubjects).values(rows);
-      }
-    }
 
     return { success: true };
   } catch (error) {

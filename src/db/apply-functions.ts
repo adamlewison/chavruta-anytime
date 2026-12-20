@@ -1,3 +1,4 @@
+import { Client } from "pg";
 import { neon } from "@neondatabase/serverless";
 import { readdir, readFile } from "fs/promises";
 import { join } from "path";
@@ -28,19 +29,28 @@ function splitSqlStatements(content: string): string[] {
 }
 
 async function applyFunctions() {
-  const sql = neon(process.env.DATABASE_URL!);
-  const dir = join(__dirname, "functions");
-  const files = (await readdir(dir)).filter((f) => f.endsWith(".sql")).sort();
+  const url = process.env.DATABASE_URL!;
+  const local = ["localhost", "127.0.0.1"].includes(new URL(url).hostname);
+  const client = local ? new Client({ connectionString: url }) : null;
+  const sql = local ? null : neon(url);
+  await client?.connect();
+  try {
+    const dir = join(__dirname, "functions");
+    const files = (await readdir(dir)).filter((f) => f.endsWith(".sql")).sort();
 
-  for (const file of files) {
-    const content = await readFile(join(dir, file), "utf-8");
-    console.log(`Applying ${file}...`);
-    for (const stmt of splitSqlStatements(content)) {
-      await sql.query(stmt);
+    for (const file of files) {
+      const content = await readFile(join(dir, file), "utf-8");
+      console.log(`Applying ${file}...`);
+      for (const stmt of splitSqlStatements(content)) {
+        if (client) await client.query(stmt);
+        else await sql!.query(stmt);
+      }
     }
-  }
 
-  console.log(`Applied ${files.length} function(s).`);
+    console.log(`Applied ${files.length} function(s).`);
+  } finally {
+    await client?.end();
+  }
 }
 
 applyFunctions().catch((err) => {

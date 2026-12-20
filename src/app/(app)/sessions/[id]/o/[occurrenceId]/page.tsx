@@ -1,23 +1,17 @@
+import { getAccessibleSession } from "@/server/queries/session-access";
+import { getUserTimezone } from "@/server/queries/users";
 import type { Metadata } from "next";
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
 import { auth } from "@/server/auth";
-import { getOccurrenceTitle, getOccurrenceDetail } from "@/server/queries/sessions";
+import { getOccurrenceDetail } from "@/server/queries/sessions";
 import { DateTime } from "luxon";
 import { Button } from "@/components/ui/button";
 import { LiveKitJoinButton } from "@/components/sessions/livekit-join-button";
 import { OccurrenceActions } from "./occurrence-actions";
 import { Calendar, Clock, ChevronLeft } from "lucide-react";
 
-export async function generateMetadata({
-  params,
-}: {
-  params: Promise<{ id: string; occurrenceId: string }>;
-}): Promise<Metadata> {
-  const { occurrenceId } = await params;
-  const title = await getOccurrenceTitle(occurrenceId);
-  return { title: title ?? "Session Occurrence" };
-}
+export const metadata: Metadata = { title: "Study session" };
 
 export default async function OccurrenceDetailPage({
   params,
@@ -45,6 +39,7 @@ export default async function OccurrenceDetailPage({
   } | null = null;
 
   try {
+    if (!await getAccessibleSession(id, session.user.id)) notFound();
     const row = await getOccurrenceDetail(occurrenceId);
 
     if (!row || row.sessionId !== id) notFound();
@@ -65,7 +60,7 @@ export default async function OccurrenceDetailPage({
   );
   const startsViewer = DateTime.fromJSDate(occ.startsAt, {
     zone: "utc",
-  }).toLocal();
+  }).setZone(await getUserTimezone(session.user.id) ?? "UTC");
 
   const statusColors: Record<string, string> = {
     scheduled: "bg-success/10 text-success",
@@ -101,7 +96,7 @@ export default async function OccurrenceDetailPage({
       <div className="space-y-1.5">
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Calendar className="h-4 w-4 shrink-0" />
-          {startsViewer.toFormat("EEEE, MMMM d, yyyy")}
+          {startsViewer.toFormat("EEEE, MMMM d, yyyy")} · {startsViewer.zoneName}
         </div>
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Clock className="h-4 w-4 shrink-0" />
@@ -113,7 +108,7 @@ export default async function OccurrenceDetailPage({
         </div>
         {tz !== startsViewer.zoneName && (
           <p className="text-xs text-muted-foreground/60 ml-6">
-            {startsLocal.toFormat("h:mm a")} – {endsLocal.toFormat("h:mm a")}{" "}
+            {startsLocal.toFormat("EEE, MMM d · h:mm a")} – {endsLocal.toFormat("h:mm a")}{" "}
             {tz}
           </p>
         )}

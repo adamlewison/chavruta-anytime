@@ -1,3 +1,5 @@
+import { getAccessibleSession } from "@/server/queries/session-access";
+import { uuid } from "@/domain/schemas/common";
 import { db } from "@/db";
 import { calls, sessionOccurrences, learningSessions, connections, chaburas, users } from "@/db/schema";
 import { eq, and, gt, or, inArray, asc, sql } from "drizzle-orm";
@@ -103,6 +105,7 @@ export async function listTestCallOccurrences(
  * partner and chabura branches resolve in the same row).
  */
 export async function getCallPageDetail(occurrenceId: string, userId: string) {
+  if (!uuid.safeParse(occurrenceId).success) return null;
   const reqUser = alias(users, "req_user");
   const addrUser = alias(users, "addr_user");
   const connAlias = alias(connections, "conn");
@@ -155,5 +158,10 @@ export async function getCallPageDetail(occurrenceId: string, userId: string) {
     .where(eq(sessionOccurrences.id, occurrenceId))
     .limit(1);
 
-  return row ?? null;
+  if (!row || row.status !== "scheduled") return null;
+  const series = await getAccessibleSession(row.sessionId, userId);
+  if (series?.status !== "active") return null;
+  const now = Date.now();
+  if (now < row.startsAt.getTime() - 600_000 || now > row.endsAt.getTime() + 1_800_000) return null;
+  return row;
 }

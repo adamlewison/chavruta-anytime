@@ -26,6 +26,7 @@ export function SessionDetailView({
   id,
   sessionData,
   isOwner,
+  viewerZone,
   scheduleLabel,
   partnerName,
   partnerImage,
@@ -38,6 +39,7 @@ export function SessionDetailView({
   id: string;
   sessionData: SessionData;
   isOwner: boolean;
+  viewerZone: string;
   scheduleLabel: string | null;
   partnerName: string | null;
   partnerImage: string | null;
@@ -137,6 +139,8 @@ export function SessionDetailView({
       {isOwner && sessionData.status !== "cancelled" && (
         <div className="grid grid-cols-3 gap-2">
           <ChangeScheduleDialog
+            initialRule={sessionData.rrule}
+            initialStart={sessionData.dtstart?.toISOString() ?? null}
             sessionId={id}
             timezone={sessionData.timezone ?? "UTC"}
             durationMin={sessionData.durationMin ?? 60}
@@ -203,7 +207,7 @@ export function SessionDetailView({
             No upcoming sessions scheduled.
           </p>
         ) : (
-          <OccurrencesTable
+          <OccurrencesTable viewerZone={viewerZone}
             isOwner={isOwner}
             occurrences={occurrences.map((occ) => ({
               id: occ.id,

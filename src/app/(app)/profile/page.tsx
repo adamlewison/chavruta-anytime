@@ -75,7 +75,7 @@ export default async function ProfilePage() {
       {/* Subjects */}
       <Card>
         <CardContent className="p-4 space-y-3">
-          <h2 className="font-semibold text-foreground">Subjects</h2>
+          <div className="flex justify-between"><h2 className="font-semibold">Subjects</h2><Link className="text-sm text-primary underline" href="/settings/learning-profiles">Edit study times</Link></div>
           {subjectsList.length > 0 ? (
             <div className="flex flex-wrap gap-2">
               {subjectsList.map((s, idx) => (

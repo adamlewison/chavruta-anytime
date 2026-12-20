@@ -1,8 +1,9 @@
+import { getAccessibleSession } from "@/server/queries/session-access";
+import { getUserTimezone } from "@/server/queries/users";
 import type { Metadata } from "next";
 import { redirect, notFound } from "next/navigation";
 import { auth } from "@/server/auth";
 import {
-  getSessionTitle,
   getSessionDetail,
   listUpcomingOccurrences,
 } from "@/server/queries/sessions";
@@ -12,15 +13,7 @@ import { getChaburaNameImageSlug } from "@/server/queries/chaburas";
 import { describeSchedule } from "@/domain/rrule";
 import { SessionDetailView } from "@/components/sessions/session-detail-view";
 
-export async function generateMetadata({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}): Promise<Metadata> {
-  const { id } = await params;
-  const title = await getSessionTitle(id);
-  return { title: title ?? "Session" };
-}
+export const metadata: Metadata = { title: "Study session" };
 
 export default async function SessionDetailPage({
   params,
@@ -43,7 +36,7 @@ export default async function SessionDetailPage({
   let occurrences: Awaited<ReturnType<typeof listUpcomingOccurrences>> = [];
 
   try {
-    const row = await getSessionDetail(id);
+    const row = await getAccessibleSession(id, session.user.id);
 
     if (!row) notFound();
     sessionData = row;
@@ -85,6 +78,7 @@ export default async function SessionDetailPage({
 
   return (
     <SessionDetailView
+      viewerZone={await getUserTimezone(session.user.id) ?? "UTC"}
       id={id}
       sessionData={sessionData}
       isOwner={isOwner}

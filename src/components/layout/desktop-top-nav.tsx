@@ -59,7 +59,7 @@ export function DesktopTopNav() {
 
       {/* Primary nav links */}
       <TooltipProvider delayDuration={400}>
-        <nav className="flex items-center gap-5">
+        <nav className="flex items-center gap-1">
           {desktopNavItems.map(({ label, href, icon: Icon }) => {
             const isActive =
               pathname === href ||
@@ -73,7 +73,7 @@ export function DesktopTopNav() {
                     href={href}
                     aria-label={label}
                     className={cn(
-                      "relative flex items-center justify-center w-10 h-10 rounded-lg transition-all duration-150",
+                      "relative flex items-center justify-center gap-2 px-3 text-sm font-medium h-10 rounded-lg transition-all duration-150",
                       isActive
                         ? "text-accent bg-accent/10"
                         : "text-muted-foreground hover:text-foreground hover:bg-muted hover:scale-105",
@@ -82,7 +82,7 @@ export function DesktopTopNav() {
                     {isActive && (
                       <span className="absolute -bottom-2 inset-x-1 h-0.5 rounded-full bg-accent" />
                     )}
-                    <Icon size={20} strokeWidth={isActive ? 2.25 : 1.75} />
+                    <Icon size={18} strokeWidth={isActive ? 2.25 : 1.75} /> {label}
                     {badgeCount > 0 && (
                       <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 rounded-full bg-accent text-white text-[10px] font-bold flex items-center justify-center px-0.5 leading-none">
                         {badgeCount > 99 ? "99+" : badgeCount}
@@ -109,7 +109,7 @@ export function DesktopTopNav() {
                 href="/notifications"
                 aria-label="Notifications"
                 className={cn(
-                  "relative flex items-center justify-center w-10 h-10 rounded-lg transition-all duration-150",
+                  "relative flex items-center justify-center gap-2 px-3 text-sm font-medium h-10 rounded-lg transition-all duration-150",
                   pathname === "/notifications"
                     ? "text-accent bg-accent/10"
                     : "text-muted-foreground hover:text-foreground hover:bg-muted hover:scale-105",

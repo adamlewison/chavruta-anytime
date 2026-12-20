@@ -10,6 +10,7 @@ export const metadata: Metadata = { title: "Test Call Creation — ChavrutaAnyti
 export const dynamic = "force-dynamic";
 
 export default async function TestCallPage() {
+  if (process.env.NODE_ENV === "production") redirect("/dashboard");
   const session = await auth();
   if (!session?.user?.id) redirect("/sign-in");
   if (!session.user.onboardedAt) redirect("/onboarding");

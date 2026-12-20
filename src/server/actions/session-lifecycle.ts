@@ -1,5 +1,7 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+import { notify } from "@/server/notify";
 import { auth } from "@/server/auth";
 import { db } from "@/db";
 import {
@@ -7,10 +9,9 @@ import {
   sessionOccurrences,
   sessionParticipants,
   sessionOccurrenceParticipants,
-  notifications,
 } from "@/db/schema";
 import { eq, and, gt, inArray } from "drizzle-orm";
-import { RRule } from "rrule";
+import { weeklyDates } from "@/domain/weekly-schedule";
 import { sessionIdSchema, updateSessionScheduleSchema } from "@/domain/schemas/sessions";
 import { firstError } from "@/domain/schemas/common";
 
@@ -41,6 +42,8 @@ export async function pauseSession(
       .set({ status: "paused", updatedAt: new Date() })
       .where(eq(learningSessions.id, sessionId));
 
+    revalidatePath("/dashboard");
+    revalidatePath("/sessions/[id]", "page");
     return { success: true };
   } catch (error) {
     console.error("pauseSession error:", error);
@@ -130,15 +133,15 @@ export async function cancelSession(
 
     for (const p of participants) {
       if (p.userId === userId) continue;
-      await db()
-        .insert(notifications)
-        .values({
+      await notify({
           userId: p.userId,
           type: "session_cancelled",
           payload: { sessionId, title: ls.title ?? "A session" },
         });
     }
 
+    revalidatePath("/dashboard");
+    revalidatePath("/sessions/[id]", "page");
     return { success: true };
   } catch (error) {
     console.error("cancelSession error:", error);
@@ -173,6 +176,8 @@ export async function resumeSession(
       .set({ status: "active", updatedAt: new Date() })
       .where(eq(learningSessions.id, sessionId));
 
+    revalidatePath("/dashboard");
+    revalidatePath("/sessions/[id]", "page");
     return { success: true };
   } catch (error) {
     console.error("resumeSession error:", error);
@@ -207,6 +212,9 @@ export async function updateSessionSchedule(data: {
     if (ls.createdById !== session.user.id)
       return { success: false, error: "Not authorized" };
 
+    const upcoming = weeklyDates(data.rrule, new Date(data.dtstart), data.timezone, new Date());
+    if (!upcoming.length) return { success: false, error: "Choose a weekly schedule with a valid day and time." };
+
     const dtstart = new Date(data.dtstart);
 
     await db()
@@ -230,11 +238,7 @@ export async function updateSessionSchedule(data: {
         ),
       );
 
-    const rule = new RRule({
-      ...RRule.parseString(data.rrule),
-      dtstart,
-    });
-    const upcoming = rule.all((_, i) => i < 12);
+
 
     if (upcoming.length > 0) {
       await db()
@@ -250,6 +254,8 @@ export async function updateSessionSchedule(data: {
         );
     }
 
+    revalidatePath("/dashboard");
+    revalidatePath("/sessions/[id]", "page");
     return { success: true };
   } catch (error) {
     console.error("updateSessionSchedule error:", error);

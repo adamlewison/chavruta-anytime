@@ -2,13 +2,13 @@ import Link from "next/link";
 import { DateTime } from "luxon";
 import type { DashboardSession, DashboardChabura } from "@/server/queries/dashboard";
 import { Card, CardContent } from "@/components/ui/card";
-import { EmptyState } from "@/components/brand/empty-state";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Calendar, Users, BookOpen, Sparkles } from "lucide-react";
+import { Calendar, Users, BookOpen } from "lucide-react";
 import { NextSessionCard } from "@/components/sessions/next-session-card";
 
 export interface DashboardChavruta {
+  connectionId: string;
   userId: string;
   name: string | null;
   image: string | null;
@@ -35,35 +35,31 @@ export function DashboardView({
 }) {
   return (
     <div className="mx-auto max-w-2xl px-4 py-6 space-y-8">
-      <h1 className="text-2xl font-bold text-foreground">
-        {greeting}, {userName}.
-      </h1>
-
-      {welcome && (
-        <Card className="border-accent/30 bg-gradient-to-br from-accent/10 to-background">
-          <CardContent className="p-5 flex gap-4 items-start">
-            <Sparkles className="h-5 w-5 text-accent mt-0.5 shrink-0" />
-            <div className="space-y-1">
-              <p className="font-semibold text-foreground">
-                Welcome to Chavruta Anytime!
-              </p>
-              <p className="text-sm text-muted-foreground">
-                Your profile is all set. Click the button below to find a
-                chavruta or join a chabura.
-              </p>
-              <div className="flex gap-2 pt-2">
-                <Button
-                  size="lg"
-                  asChild
-                  className="bg-accent text-white hover:bg-accent/90 font-bold text-base px-6 shadow-md hover:shadow-lg hover:scale-105 transition-all duration-150"
-                >
-                  <Link href="/find">🚀 Let&apos;s Do It!</Link>
-                </Button>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      )}
+      <header className="relative overflow-hidden rounded-3xl bg-[#132f48] p-6 text-white sm:p-8">
+        <span aria-hidden className="absolute -right-3 -top-14 text-[14rem] leading-none text-white/5">א</span>
+        <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-[#a5d5e7]">
+          {welcome ? "Profile ready" : "Your beit midrash"} · {timezone?.replaceAll("_", " ")}
+        </p>
+        <h1 className="font-serif text-4xl">{greeting}, {userName}.</h1>
+        <p className="relative mt-3 max-w-md text-sm leading-6 text-slate-200">
+          {nextSession ? "Your next study session is below." : myChavrutas.length
+            ? "Choose a time to learn together this week."
+            : "Find someone who shares your subject and study hours, or join a group."}
+        </p>
+        <div className="relative mt-5 flex flex-wrap gap-2">
+          {myChavrutas.length > 0 && !nextSession && (
+            <Button asChild className="bg-white text-slate-900 hover:bg-slate-100">
+              <Link href={`/sessions/new?with=${myChavrutas[0].connectionId}`}>Schedule with {myChavrutas[0].name?.split(" ")[0]}</Link>
+            </Button>
+          )}
+          <Button asChild className="bg-[#ffbf83] text-slate-950 hover:bg-[#ffce9e]">
+            <Link href="/find">Find a Chavruta</Link>
+          </Button>
+          <Button asChild variant="ghost" className="text-white hover:bg-white/10 hover:text-white">
+            <Link href="/chaburas">Explore groups</Link>
+          </Button>
+        </div>
+      </header>
 
       {/* Next session card */}
       {nextSession && (
@@ -72,12 +68,12 @@ export function DashboardView({
         </section>
       )}
 
-      {/* Upcoming this week */}
+      {upcomingSessions.length > 0 && (
       <section className="space-y-3">
         <h2 className="text-lg font-semibold text-foreground">
           Upcoming This Week
         </h2>
-        {upcomingSessions.length > 0 ? (
+
           <div className="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4">
             {upcomingSessions.map((occ) => (
               <Link
@@ -106,15 +102,8 @@ export function DashboardView({
               </Link>
             ))}
           </div>
-        ) : (
-          <EmptyState
-            heading="No sessions this week"
-            description="Schedule a learning session with a chavruta or chabura."
-            action={{ label: "Find a Chavruta", href: "/find" }}
-            letter="ל"
-          />
-        )}
-      </section>
+
+      </section>)}
 
       {/* My chavrutas */}
       {myChavrutas.length > 0 && (
@@ -139,7 +128,7 @@ export function DashboardView({
               return (
                 <Link
                   key={chavruta.userId}
-                  href={`/find/${chavruta.userId}`}
+                  href={`/profile/${chavruta.userId}`}
                   className="flex flex-col items-center gap-1.5 shrink-0"
                 >
                   <Avatar className="h-14 w-14">
@@ -191,36 +180,6 @@ export function DashboardView({
         </section>
       )}
 
-      {/* New user CTA */}
-      {upcomingSessions.length === 0 &&
-        myChavrutas.length === 0 &&
-        activeChaburas.length === 0 && (
-          <Card className="border-accent/20 bg-gradient-to-br from-primary/5 to-background">
-            <CardContent className="p-6 text-center space-y-4 relative overflow-hidden">
-              <span className="absolute inset-0 flex items-center justify-center text-[8rem] text-foreground/5 select-none pointer-events-none">
-                ב
-              </span>
-              <div className="relative space-y-2">
-                <h3 className="text-lg font-semibold text-foreground">
-                  You haven&apos;t found a chavruta yet — let&apos;s fix that.
-                </h3>
-                <p className="text-sm text-muted-foreground">
-                  Every chavruta starts somewhere. Find a learning partner
-                  today.
-                </p>
-              </div>
-              <Button
-                asChild
-                className="relative gap-2 bg-accent text-white hover:bg-accent/90"
-              >
-                <Link href="/find">
-                  <BookOpen className="h-4 w-4" />
-                  Find a Chavruta
-                </Link>
-              </Button>
-            </CardContent>
-          </Card>
-        )}
     </div>
   );
 }

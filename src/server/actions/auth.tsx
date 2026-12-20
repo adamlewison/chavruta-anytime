@@ -57,7 +57,7 @@ export async function sendPasscode(
       <PasscodeEmail code={code} expiresInMinutes={CODE_TTL_MINUTES} />,
     );
 
-    await resend().emails.send({
+    const delivery = await resend().emails.send({
       from: RESEND_FROM,
       to: normalized,
       subject: "Your ChavrutaAnytime sign-in code",
@@ -65,6 +65,7 @@ export async function sendPasscode(
       text: `Your sign-in code is: ${code}\n\nThis code expires in ${CODE_TTL_MINUTES} minutes.`,
     });
 
+    if (delivery.error) return { success: false, error: "Email delivery failed. Please try again." };
     return { success: true };
   } catch (error) {
     console.error("sendPasscode error:", error);

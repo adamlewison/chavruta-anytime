@@ -1,5 +1,6 @@
 import { AccessToken } from "livekit-server-sdk";
 import { NextRequest, NextResponse } from "next/server";
+import { getCallPageDetail } from "@/server/queries/calls";
 import { auth } from "@/server/auth";
 
 export async function POST(req: NextRequest) {
@@ -8,10 +9,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const { roomName, userName } = await req.json();
+  const { roomName } = await req.json();
 
   if (!roomName || typeof roomName !== "string") {
     return NextResponse.json({ error: "roomName is required" }, { status: 400 });
+  }
+
+  const occurrenceId = roomName.slice("session-".length);
+  if (!roomName.startsWith("session-") || !await getCallPageDetail(occurrenceId, session.user.id)) {
+    return NextResponse.json({ error: "Call unavailable" }, { status: 403 });
   }
 
   const at = new AccessToken(
@@ -19,7 +25,8 @@ export async function POST(req: NextRequest) {
     process.env.LIVEKIT_API_SECRET!,
     {
       identity: session.user.id,
-      name: userName ?? session.user.name ?? "Member",
+      ttl: "10m",
+      name: session.user.name ?? "Member",
     },
   );
 

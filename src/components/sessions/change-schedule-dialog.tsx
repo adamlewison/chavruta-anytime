@@ -19,12 +19,16 @@ import { toast } from "sonner";
 
 interface ChangeScheduleDialogProps {
   sessionId: string;
+  initialRule: string | null;
+  initialStart: string | null;
   timezone: string;
   durationMin: number;
 }
 
 export function ChangeScheduleDialog({
   sessionId,
+  initialRule,
+  initialStart,
   timezone,
   durationMin: initialDurationMin,
 }: ChangeScheduleDialogProps) {
@@ -44,7 +48,7 @@ export function ChangeScheduleDialog({
   function handleOpen() {
     setDurationHours(Math.floor(initialDurationMin / 60));
     setDurationMins(initialDurationMin % 60);
-    setSchedule(null);
+    setSchedule(initialRule && initialStart ? { rrule: initialRule, dtstart: initialStart, timezone } : null);
     setOpen(true);
   }
 
@@ -85,12 +89,13 @@ export function ChangeScheduleDialog({
       </Button>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-sm">
+        <DialogContent className="max-w-sm max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Change Schedule</DialogTitle>
           </DialogHeader>
 
           <div className="py-2 space-y-6">
+            <p className="text-sm">Times in {timezone}</p>
             <RRuleBuilder value={schedule} onChange={setSchedule} timezone={timezone} />
 
             <div className="space-y-2">
