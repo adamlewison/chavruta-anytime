@@ -56,6 +56,8 @@ export default async function NewSessionPage({
     })(),
   ]);
 
+  if (!sessionContext) redirect("/connections");
+
   return (
     <Suspense
       fallback={

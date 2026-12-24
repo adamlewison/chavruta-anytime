@@ -1,5 +1,6 @@
-import { overlap, bitwiseOr, createEmptyBitmap, popcountHours } from "@/domain/availability";
-import { stringToBitmap } from "@/domain/study-availability";
+import { overlap, bitwiseOr, createEmptyBitmap, popcountHours, bitwiseAnd, bitwiseNot } from "@/domain/availability";
+import { getUserTimezone } from "@/server/queries/users";
+import { localStudyTimes, stringToBitmap } from "@/domain/study-availability";
 import { db } from "@/db";
 import { users, studyProfiles, subjects } from "@/db/schema";
 import { and, eq, inArray } from "drizzle-orm";
@@ -18,7 +19,7 @@ export async function getPublicProfileWithAvailability(userId: string) {
       availability: users.availability,
     })
     .from(users)
-    .where(eq(users.id, userId));
+    .where(and(eq(users.id, userId), eq(users.profileVisible, true)));
   return row ?? null;
 }
 
@@ -50,5 +51,7 @@ export async function getSharedAvailability(viewerId: string, otherId: string) {
       nearMask = bitwiseOr(nearMask, pair.nearMask);
     }
   }
-  return { strictMask, nearMask, exactHours: popcountHours(strictMask), nearHours: popcountHours(nearMask) };
+  nearMask = bitwiseAnd(nearMask, bitwiseNot(strictMask));
+  const zone = await getUserTimezone(viewerId) ?? "UTC";
+  return { zone, strictMask: localStudyTimes(strictMask, zone), nearMask: localStudyTimes(nearMask, zone), exactHours: popcountHours(strictMask), nearHours: popcountHours(nearMask) };
 }

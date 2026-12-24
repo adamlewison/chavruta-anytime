@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { Heatmap } from "@/components/availability";
+import { readRanges, clockLabel } from "@/domain/time-ranges";
 import { ConnectButton } from "@/components/matching/connect-button";
 import { ProfileHeader } from "@/components/profile/profile-header";
 import { SessionsTable } from "@/components/sessions/sessions-table";
@@ -18,6 +18,7 @@ type SharedSessions = Awaited<ReturnType<typeof listChavrutaSessions>>;
 export type ProfileConnectionState = "none" | "pending_sent" | "pending_received" | "accepted";
 
 export interface OverlapData {
+  zone: string;
   exactHours: number;
   nearHours: number;
   strictMask: Uint8Array;
@@ -131,10 +132,14 @@ export function ProfileView({
               </div>
             </div>
             <Separator />
-            <Heatmap
-              strictMask={overlapData.strictMask}
-              nearMask={overlapData.nearMask}
-            />
+            <p className="text-sm text-muted-foreground">Shared times in {overlapData.zone.replaceAll("_", " ")}</p>
+            {readRanges(overlapData.strictMask).map(({ days, start, end }) => (
+              <div key={start + "-" + end} className="flex flex-wrap justify-between gap-1 rounded-lg bg-muted p-3 text-sm">
+                <strong>{days.map(d => ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][d]).join(", ")}</strong>
+                <span>{clockLabel(start)} – {clockLabel(end)}</span>
+              </div>
+            ))}
+            {!overlapData.exactHours && <p className="text-sm">No exact overlap yet. Compare other times before scheduling.</p>}
           </CardContent>
         </Card>
       )}

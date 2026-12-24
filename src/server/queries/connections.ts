@@ -8,6 +8,7 @@ export async function getConnectionPair(connectionId: string) {
     .select({
       requesterId: connections.requesterId,
       addresseeId: connections.addresseeId,
+      status: connections.status,
     })
     .from(connections)
     .where(eq(connections.id, connectionId));

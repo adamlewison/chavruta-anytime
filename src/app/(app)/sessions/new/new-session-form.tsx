@@ -43,10 +43,7 @@ function initialsOf(name: string) {
 export function NewSessionForm({ subjects, userTimezone, sessionContext }: NewSessionFormProps) {
   const router = useRouter();
 
-  const defaultType: "chavruta" | "chabura" = sessionContext?.type ?? "chavruta";
-  const contextLocked = !!sessionContext;
-
-  const [type, setType] = useState<"chavruta" | "chabura">(defaultType);
+  const type = sessionContext?.type;
   const [title, setTitle] = useState("");
   const [subjectId, setSubjectId] = useState("");
   const [durationHours, setDurationHours] = useState(1);
@@ -62,6 +59,7 @@ export function NewSessionForm({ subjects, userTimezone, sessionContext }: NewSe
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!type) return;
     if (!subjectId) { toast.error("Please select a subject"); return; }
     if (!title.trim()) { toast.error("Please enter a title"); return; }
     if (!schedule) { toast.error("Please set a schedule"); return; }
@@ -135,29 +133,6 @@ export function NewSessionForm({ subjects, userTimezone, sessionContext }: NewSe
       )}
 
       <form onSubmit={handleSubmit} className="space-y-7">
-
-        {/* Type toggle — only when no context */}
-        {!contextLocked && (
-          <div className="space-y-2">
-            <Label>Type</Label>
-            <div className="flex gap-2">
-              {(["chavruta", "chabura"] as const).map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => setType(t)}
-                  className={`px-4 py-2 rounded-full text-sm font-medium capitalize border transition-colors ${
-                    type === t
-                      ? "bg-foreground text-background border-foreground"
-                      : "border-border text-muted-foreground hover:border-foreground/40"
-                  }`}
-                >
-                  {t}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
 
         {/* Subject */}
         <div className="space-y-2">

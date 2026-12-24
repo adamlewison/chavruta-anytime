@@ -17,6 +17,7 @@ export async function proxy(request: NextRequest) {
   const publicPaths = ["/", "/sign-in", "/verify"];
   const isPublicPath =
     publicPaths.some((path) => pathname === path) ||
+    pathname.startsWith("/api/cron/") ||
     pathname.startsWith("/api/auth") ||
     pathname.startsWith("/_next") ||
     pathname.startsWith("/favicon");

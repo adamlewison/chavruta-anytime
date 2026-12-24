@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { cn } from "@/lib/utils";
 import type { OnboardingData } from "@/components/onboarding/types";
 
@@ -10,6 +11,8 @@ interface StepSubjectsProps {
 }
 
 export function StepSubjects({ subjects, data, onChange }: StepSubjectsProps) {
+  const [query, setQuery] = useState("");
+  const visible = subjects.filter(s => [s.name, s.hebrew].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
   const selected = new Set(data.subjects);
 
   const toggle = (id: string) => {
@@ -33,8 +36,12 @@ export function StepSubjects({ subjects, data, onChange }: StepSubjectsProps) {
         </p>
       </div>
 
+      <input type="search" placeholder="Search subjects" aria-label="Search subjects" value={query}
+        onChange={event => setQuery(event.target.value)} className="w-full rounded-xl border px-4 py-3 text-sm" />
+      {selected.size > 0 && <p className="text-sm text-primary">{subjects.filter(s => selected.has(s.id)).map(s => s.name).join(" · ")}</p>}
+      {!visible.length && <p role="status">No subjects found. Try another spelling.</p>}
       <div className="grid grid-cols-2 gap-3 max-h-[48vh] overflow-y-auto p-1">
-        {subjects.map((subject) => {
+        {visible.map((subject) => {
           const isSelected = selected.has(subject.id);
           return (
             <button

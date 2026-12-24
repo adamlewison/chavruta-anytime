@@ -64,7 +64,7 @@ export async function completeOnboarding(data: {
     if (options.length !== ids.length) {
       return { success: false, error: "Please choose your subjects again." };
     }
-    const bitmap = data.availability.length ? Uint8Array.from(data.availability) : new Uint8Array(42);
+    const bitmap = Uint8Array.from(parsed.data.availability);
     const availabilityLocal = bitmapToString(bitmap);
     const availabilityUtc = computeUtcString(bitmap, data.timezone);
     const existing = await db().select({ id: studyProfiles.subjectId }).from(studyProfiles)

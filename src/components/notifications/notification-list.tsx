@@ -48,7 +48,7 @@ function notifText(type: string, payload: unknown): string {
     case "session_invite":
       return `You've been invited to a session: ${p.title ?? ""}`;
     case "session_starting_soon":
-      return `${p.title ?? "A session"} starts in 10 minutes`;
+      return `${p.title ?? "A session"} starts soon`;
     case "session_starting_now":
       return `${p.title ?? "A session"} is starting now`;
     case "session_cancelled":
@@ -56,7 +56,7 @@ function notifText(type: string, payload: unknown): string {
     case "message_received":
       return `New message from ${p.name ?? "your chavruta"}`;
     case "match_found":
-      return "We found a potential chavruta match for you!";
+      return p.count ? `${p.count} potential study partner${Number(p.count) === 1 ? "" : "s"} this week` : "You have a new match";
     default:
       return "New notification";
   }
@@ -85,7 +85,7 @@ function notifHref(type: string, payload: unknown): string {
   }
 }
 
-export function NotificationList({ notifs }: { notifs: NotificationRow[] }) {
+export function NotificationList({ notifs, timeZone }: { notifs: NotificationRow[]; timeZone: string }) {
   return (
     <div className="mx-auto max-w-2xl px-4 py-6 space-y-4">
       <div className="flex items-center justify-between">
@@ -119,6 +119,7 @@ export function NotificationList({ notifs }: { notifs: NotificationRow[] }) {
                 </p>
                 <p className="text-xs text-muted-foreground mt-0.5">
                   {(n.createdAt ?? new Date()).toLocaleDateString("en-US", {
+                    timeZone,
                     month: "short",
                     day: "numeric",
                     hour: "numeric",

@@ -24,7 +24,8 @@ export default async function CallPage({
 
   if (!row) notFound();
 
-  if (!process.env.LIVEKIT_API_KEY || !process.env.LIVEKIT_API_SECRET || !process.env.NEXT_PUBLIC_LIVEKIT_URL) {
+  const serverUrl = process.env.LIVEKIT_URL || process.env.NEXT_PUBLIC_LIVEKIT_URL;
+  if (!process.env.LIVEKIT_API_KEY || !process.env.LIVEKIT_API_SECRET || !serverUrl) {
     return <p role="alert">Calling is unavailable. Please contact the site owner.</p>;
   }
 
@@ -53,6 +54,7 @@ export default async function CallPage({
 
   return (
     <CallPageClient
+      serverUrl={serverUrl}
       token={token}
       sessionTitle={row.title ?? "Learning session"}
       detailsHref={detailsHref}

@@ -31,8 +31,13 @@ const env = {
   AUTH_TRUST_HOST: "true",
   RESEND_API_KEY: "re_local",
   CRON_SECRET: randomUUID(),
-  LIVEKIT_API_SECRET: randomUUID(),
-  LIVEKIT_API_KEY: "local",
+  LIVEKIT_API_SECRET: process.env.TEST_LIVEKIT_SECRET || randomUUID(),
+  LIVEKIT_URL:
+    process.env.TEST_LIVEKIT_PORT === "17880"
+      ? "ws://127.0.0.1:17880"
+      : "ws://127.0.0.1:7880",
+  SENTRY_DSN: "",
+  LIVEKIT_API_KEY: "devkey",
   BLOB_READ_WRITE_TOKEN: "",
   GOOGLE_CLIENT_SECRET: "",
 };
@@ -44,6 +49,15 @@ try {
   run("drizzle-kit", "push");
   run("tsx", "src/db/apply-functions.ts");
   run("tsx", "src/db/seed.ts");
+  const fixture = new pg.Client({ connectionString: url.href });
+  await fixture.connect();
+  try {
+    await fixture.query(`update session_occurrences o set starts_at=now()+interval '5 minutes',
+      ends_at=now()+interval '65 minutes' from learning_sessions s
+      where o.session_id=s.id and s.title='Gemara Berachot with Rivka' and o.starts_at>now()`);
+  } finally {
+    await fixture.end();
+  }
   server = spawn(
     process.execPath,
     [

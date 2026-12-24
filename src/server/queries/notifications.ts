@@ -1,6 +1,6 @@
 import { db } from "@/db";
 import { notifications } from "@/db/schema";
-import { eq, desc, and, sql } from "drizzle-orm";
+import { eq, desc, sql } from "drizzle-orm";
 
 /** Most recent notifications for a user, newest first. */
 export async function listNotifications(userId: string, limit = 50) {
@@ -28,18 +28,4 @@ export async function getNotificationPollState(userId: string) {
     .from(notifications)
     .where(eq(notifications.userId, userId));
   return row;
-}
-
-/** True when a "session_starting_soon" notification already exists for this occurrence. */
-export async function hasSessionStartingSoonNotification(occurrenceId: string) {
-  const existing = await db()
-    .select({ count: sql<number>`count(*)` })
-    .from(notifications)
-    .where(
-      and(
-        eq(notifications.type, "session_starting_soon"),
-        sql`${notifications.payload}->>'occurrenceId' = ${occurrenceId}`,
-      ),
-    );
-  return Number(existing[0]?.count ?? 0) > 0;
 }

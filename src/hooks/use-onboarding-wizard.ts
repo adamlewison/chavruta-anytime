@@ -7,7 +7,7 @@ import { completeOnboarding, saveIdentityStep } from "@/server/actions/onboardin
 import type { OnboardingData, Prefill } from "@/components/onboarding/types";
 import type { StepIdentityHandle } from "@/components/onboarding/steps/step-identity";
 
-const STORAGE_KEY = "chavruta-onboarding-data";
+const STORAGE_KEY = "chavruta-onboarding-v2";
 export const TOTAL_STEPS = 7;
 
 function defaultData(prefill?: Prefill): OnboardingData {
@@ -39,7 +39,7 @@ function getInitialData(prefill?: Prefill): OnboardingData {
           name: parsed.name?.trim() ? parsed.name : base.name,
           bio: parsed.bio?.trim() ? parsed.bio : base.bio,
           image: parsed.image ?? base.image,
-          availability: null,
+          availability: parsed.availability?.length === 42 ? Uint8Array.from(parsed.availability) : null,
         };
       }
     } catch {
@@ -72,7 +72,7 @@ function validateStep(step: number, data: OnboardingData): string | null {
         return "Please select at least one subject";
       return null;
     case 7:
-      return null;
+      return data.availability?.some(Boolean) ? null : "Pick a study time to find a partner.";
     default:
       return null;
   }
@@ -99,7 +99,7 @@ export function useOnboardingWizard(initialStep: number, prefill?: Prefill) {
   // Save to localStorage on data changes
   useEffect(() => {
     try {
-      const toStore = { ...data, availability: null };
+      const toStore = { ...data, availability: data.availability && Array.from(data.availability) };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(toStore));
     } catch {
       // ignore storage errors

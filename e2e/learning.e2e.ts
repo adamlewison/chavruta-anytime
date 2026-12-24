@@ -96,6 +96,11 @@ test("two new learners meet, message and schedule a weekly session", async ({
   await a.getByRole("dialog").getByText("Tu", { exact: true }).click();
   await a.getByText("Save", { exact: true }).click();
   await expect(a.getByText("Schedule updated")).toBeVisible();
+  await a.getByText("Change Schedule").click();
+  await expect(
+    a.getByRole("dialog").getByText("Tu", { exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await a.keyboard.press("Escape");
   await b.goto("/dashboard");
   await expect(b.getByText("Morning study").first()).toBeVisible();
   await a.getByText("Pause", { exact: true }).click();
@@ -120,4 +125,122 @@ test("a group owner can schedule a session", async ({ page }) => {
     .filter({ visible: true })
     .click();
   await schedule(page, "Group learning");
+});
+
+test("two participants can publish and receive simulated camera and microphone tracks", async ({
+  browser,
+}) => {
+  test.skip(!process.env.TEST_LIVEKIT_SECRET, "Requires local LiveKit");
+  const pair = await Promise.all(
+    ["sarah", "rivka"].map(async (name) => {
+      const page = await browser.newPage();
+      await signIn(page, "dev-" + name + "@example.com");
+      await page.getByText("Join Call", { exact: true }).first().click();
+      await page.waitForURL(/\/call\//);
+      await expect(page.getByText("Connecting…")).toHaveCount(0);
+      await expect(page.getByText("Leave", { exact: true })).toBeVisible();
+      return page;
+    }),
+  );
+  for (const p of pair) {
+    await expect(
+      p.getByText("Sarah Cohen", { exact: true }).first(),
+    ).toBeVisible();
+    await expect(
+      p.getByText("Rivka Adler", { exact: true }).first(),
+    ).toBeVisible();
+    await p.getByRole("button", { name: "Camera", exact: true }).click();
+    await p.getByRole("button", { name: "Microphone", exact: true }).click();
+  }
+  for (const p of pair) {
+    await expect
+      .poll(
+        () =>
+          p
+            .locator("video")
+            .evaluateAll(
+              (nodes) =>
+                nodes.filter((n) => (n as HTMLVideoElement).videoWidth > 0)
+                  .length,
+            ),
+        { timeout: 30000 },
+      )
+      .toBeGreaterThanOrEqual(2);
+    await expect
+      .poll(() =>
+        p
+          .locator("audio")
+          .evaluateAll((nodes) =>
+            nodes.some((n) =>
+              ((n as HTMLAudioElement).srcObject as MediaStream)
+                ?.getAudioTracks()
+                .some((t) => t.readyState === "live"),
+            ),
+          ),
+      )
+      .toBe(true);
+  }
+  await pair[0].getByText("Leave", { exact: true }).click();
+  await expect(pair[0].getByText("You left the call.")).toBeVisible();
+  await Promise.all(pair.map((p) => p.close()));
+});
+
+test("scheduled jobs require a secret and retries avoid duplicate notices", async ({
+  request,
+}) => {
+  for (const job of [
+    "session-reminders",
+    "weekly-match-digest",
+    "topup-occurrences",
+  ]) {
+    const path = "/api/cron/" + job;
+    expect((await request.get(path, { maxRedirects: 0 })).status()).toBe(401);
+    const options = {
+      headers: { authorization: "Bearer " + process.env.CRON_SECRET },
+    };
+    const response = await request.get(path, options);
+    expect(response.ok()).toBeTruthy();
+    const { created } = await response.json();
+    if (job === "session-reminders") expect(created).toBeGreaterThanOrEqual(2);
+    if (job === "topup-occurrences") expect(created).toBeGreaterThan(0);
+    expect((await (await request.get(path, options)).json()).created).toBe(0);
+  }
+});
+
+test("a muted message arrives in the inbox without an in-app notification", async ({
+  browser,
+}) => {
+  const a = await browser.newPage();
+  const b = await browser.newPage();
+  await Promise.all([
+    signIn(a, "dev-leah@example.com"),
+    signIn(b, "dev-moshe@example.com"),
+  ]);
+  await Promise.all([a, b].map((p) => p.waitForURL(/dashboard/)));
+  await a.goto("/settings/notifications");
+  const toggle = a.getByRole("switch", { name: /New message/ });
+  await toggle.click();
+  await expect(toggle).not.toBeChecked();
+  await expect
+    .poll(async () => {
+      await a.reload();
+      return toggle.isChecked();
+    })
+    .toBe(false);
+  await a.goto("/notifications");
+  const before = await a.getByText(/New message from/).count();
+  await b.goto("/messages");
+  await b.getByText("Tuesday Night Pirkei Avot", { exact: true }).click();
+  const message = b.getByPlaceholder(/Type a message/);
+  await message.fill("Ready to learn?");
+  await message.press("Enter");
+  await expect
+    .poll(async () => {
+      await a.goto("/messages");
+      return a.getByText("Ready to learn?").count();
+    })
+    .toBeGreaterThan(0);
+  await a.goto("/notifications");
+  await expect(a.getByText(/New message from/)).toHaveCount(before);
+  await Promise.all([a.close(), b.close()]);
 });

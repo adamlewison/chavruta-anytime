@@ -22,7 +22,7 @@ export function SettingsNav() {
 
   return (
     <>
-      {/* Mobile: horizontal scrollable tabs */}
+      {/* Mobile tabs */}
       <nav className="md:hidden flex flex-wrap gap-1 pb-3 border-b border-border scrollbar-none">
         {NAV_ITEMS.map((item, i) => {
           if ("type" in item) return null;

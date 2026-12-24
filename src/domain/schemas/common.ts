@@ -1,3 +1,4 @@
+import { IANAZone } from "luxon";
 import { z } from "zod";
 
 /**
@@ -24,7 +25,7 @@ export const isoDateTime = z.iso.datetime();
 export const countryCode = z.string().length(2);
 
 /** IANA timezone identifier, e.g. "America/New_York". */
-export const timezone = z.string().min(1).max(64);
+export const timezone = z.string().min(1).max(64).refine(zone => IANAZone.isValidZone(zone), "Choose a valid time zone");
 
 /** Pull the first human-readable message out of a failed parse. */
 export function firstError(error: z.ZodError): string {

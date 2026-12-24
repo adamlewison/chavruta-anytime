@@ -11,6 +11,7 @@ import {
   sessionOccurrenceParticipants,
 } from "@/db/schema";
 import { eq, and, gt, inArray } from "drizzle-orm";
+import { addScheduledDates } from "@/server/occurrences";
 import { weeklyDates } from "@/domain/weekly-schedule";
 import { sessionIdSchema, updateSessionScheduleSchema } from "@/domain/schemas/sessions";
 import { firstError } from "@/domain/schemas/common";
@@ -112,7 +113,6 @@ export async function cancelSession(
         ),
       );
 
-    // Mark occurrence participants as cancelled for all future occurrences
     if (futureOccurrenceIds.length > 0) {
       await db()
         .update(sessionOccurrenceParticipants)
@@ -238,21 +238,7 @@ export async function updateSessionSchedule(data: {
         ),
       );
 
-
-
-    if (upcoming.length > 0) {
-      await db()
-        .insert(sessionOccurrences)
-        .values(
-          upcoming.map((startDate) => ({
-            sessionId: data.sessionId,
-            startsAt: startDate,
-            endsAt: new Date(startDate.getTime() + data.durationMin * 60 * 1000),
-            status: "scheduled" as const,
-            meetUrl: ls.meetUrl,
-          })),
-        );
-    }
+    await addScheduledDates({ id: data.sessionId, durationMin: data.durationMin, meetUrl: ls.meetUrl }, upcoming);
 
     revalidatePath("/dashboard");
     revalidatePath("/sessions/[id]", "page");

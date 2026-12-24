@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/card";
@@ -80,6 +81,7 @@ export function ChaburaDetailView({
   membershipState: MembershipState;
   currentUserId: string;
 }) {
+  const router = useRouter();
   const [section, setSection] = useState<Section>("about");
 
   const isRosh = membershipState === "rosh";
@@ -135,11 +137,11 @@ export function ChaburaDetailView({
       </div>
 
       {/* Mobile: horizontal scrollable pill nav */}
-      <nav className="md:hidden flex gap-1 overflow-x-auto pb-1 border-b border-border scrollbar-none mb-4">
+      <nav className="md:hidden flex flex-wrap gap-1 pb-1 border-b border-border scrollbar-none mb-4">
         {SECTIONS.map(({ id, label }) => (
           <button
             key={id}
-            onClick={() => setSection(id)}
+            onClick={() => { setSection(id); if (id === "members") router.refresh(); }}
             className={cn(
               "shrink-0 whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-medium transition-colors",
               section === id
@@ -158,7 +160,7 @@ export function ChaburaDetailView({
           {SECTIONS.map(({ id, label }) => (
             <button
               key={id}
-              onClick={() => setSection(id)}
+              onClick={() => { setSection(id); if (id === "members") router.refresh(); }}
               className={cn(
                 "flex items-center rounded-md px-3 py-2 text-sm font-medium transition-colors text-left",
                 section === id

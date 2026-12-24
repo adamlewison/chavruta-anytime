@@ -28,17 +28,17 @@ describe("completeOnboardingSchema", () => {
     languages: ["en"],
     timezone: "Europe/London",
     subjects: [UUID],
-    availability: Array(42).fill(0),
+    availability: Array(42).fill(1),
   };
 
   it("accepts a fully-populated wizard submission", () => {
     expect(completeOnboardingSchema.safeParse(valid).success).toBe(true);
   });
 
-  it("accepts an EMPTY availability array — the wizard sends [] when step 6 is skipped", () => {
-    // Regression guard: requiring exactly 42 bytes here would block onboarding
-    // for every user who does not fill in their availability grid.
-    expect(completeOnboardingSchema.safeParse({ ...valid, availability: [] }).success).toBe(true);
+  it("requires at least one available time", () => {
+    for (const availability of [[], Array(42).fill(0)]) {
+      expect(completeOnboardingSchema.safeParse({ ...valid, availability }).success).toBe(false);
+    }
   });
 
   it("accepts an OAuth avatar URL and a null image alike", () => {

@@ -5,16 +5,14 @@ import { auth } from "@/server/auth";
 import { db } from "@/db";
 import {
   learningSessions,
-  sessionOccurrences,
   sessionParticipants,
-  sessionOccurrenceParticipants,
   connections,
   subjects,
   chaburaMembers,
   users,
 } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { nanoid } from "nanoid";
+import { addScheduledDates } from "@/server/occurrences";
 import { weeklyDates } from "@/domain/weekly-schedule";
 import { createSessionSchema } from "@/domain/schemas/sessions";
 import { firstError } from "@/domain/schemas/common";
@@ -77,24 +75,6 @@ async function addSessionParticipants(
     .onConflictDoNothing();
 }
 
-async function addOccurrenceParticipants(
-  occurrenceIds: string[],
-  userIds: string[],
-): Promise<void> {
-  if (occurrenceIds.length === 0 || userIds.length === 0) return;
-  const rows = occurrenceIds.flatMap((occurrenceId) =>
-    userIds.map((userId) => ({
-      occurrenceId,
-      userId,
-      status: "invited" as const,
-    })),
-  );
-  await db()
-    .insert(sessionOccurrenceParticipants)
-    .values(rows)
-    .onConflictDoNothing();
-}
-
 export async function createSession(data: {
   type: "chavruta" | "chabura";
   chavrutaPairId?: string;
@@ -116,8 +96,6 @@ export async function createSession(data: {
     if (!parsed.success) return { success: false, error: firstError(parsed.error) };
 
     const userId = session.user.id;
-    const meetUrl = `https://meet.jit.si/ChavrutaAnytime-${nanoid(16)}`;
-
     data = parsed.data;
     const [subjectRow] = await db()
       .select({ id: subjects.id })
@@ -159,39 +137,8 @@ export async function createSession(data: {
       })
       .returning();
 
-    // Generate first 12 occurrences using rrule
-
-
-    // Populate session_participants
     await addSessionParticipants(learningSession.id, participants);
-
-    // Generate and insert first 12 occurrences, then populate occurrence participants
-    let insertedOccurrenceIds: string[] = [];
-    if (occurrences.length > 0) {
-      const inserted = await db()
-        .insert(sessionOccurrences)
-        .values(
-          occurrences.map((startDate) => {
-            const endsAt = new Date(
-              startDate.getTime() + data.durationMin * 60 * 1000,
-            );
-            return {
-              sessionId: learningSession.id,
-              startsAt: startDate,
-              endsAt,
-              status: "scheduled" as const,
-              meetUrl,
-            };
-          }),
-        )
-        .returning({ id: sessionOccurrences.id });
-      insertedOccurrenceIds = inserted.map((r) => r.id);
-    }
-
-    await addOccurrenceParticipants(
-      insertedOccurrenceIds,
-      participants.map((p) => p.userId),
-    );
+    await addScheduledDates(learningSession, occurrences);
 
     // Get creator name for notification payloads
     const [creator] = await db()

@@ -24,3 +24,14 @@ export function computeUtcString(bitmap: Uint8Array, timezone: string): string {
   const utcBitmap = expandToUtcWeek(bitmap, timezone, getNextSundayUtc());
   return bitmapToString(utcBitmap);
 }
+
+export function localStudyTimes(utc: Uint8Array, zone: string) {
+  const week = getNextSundayUtc();
+  const local = createEmptyBitmap();
+  for (let i = 0; i < 336; i++) {
+    if (!getBit(utc, i)) continue;
+    const time = week.plus({ minutes: i * 30 }).setZone(zone);
+    setBit(local, (time.weekday % 7) * 48 + time.hour * 2 + Math.floor(time.minute / 30));
+  }
+  return local;
+}

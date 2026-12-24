@@ -1,5 +1,6 @@
 "use server";
 
+import { refreshAvailability } from "@/server/availability";
 import { auth, signOut } from "@/server/auth";
 import { db } from "@/db";
 import { users, accounts, verificationTokens } from "@/db/schema";
@@ -8,7 +9,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { resend, RESEND_FROM } from "@/server/email";
 import { generateCode, encodeToken, verifyToken } from "@/domain/token";
-import { updateProfileSchema, updateAvailabilitySchema, sendEmailChangeCodeSchema, confirmEmailChangeSchema, disconnectAccountSchema } from "@/domain/schemas/profile";
+import { updateProfileSchema, sendEmailChangeCodeSchema, confirmEmailChangeSchema, disconnectAccountSchema } from "@/domain/schemas/profile";
 import { firstError } from "@/domain/schemas/common";
 
 export async function updateProfile(data: {
@@ -41,42 +42,13 @@ export async function updateProfile(data: {
       .set(updates)
       .where(eq(users.id, session.user.id));
 
+    if (data.timezone) await refreshAvailability(session.user.id);
     revalidatePath("/settings");
     revalidatePath("/dashboard");
     return { success: true };
   } catch (error) {
     console.error("updateProfile error:", error);
     return { success: false, error: "Failed to update profile" };
-  }
-}
-
-export async function updateAvailability(
-  bitmapBase64: string,
-): Promise<{ success: boolean; error?: string }> {
-  try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return { success: false, error: "Not authenticated" };
-    }
-
-    const parsed = updateAvailabilitySchema.safeParse(bitmapBase64);
-    if (!parsed.success) return { success: false, error: firstError(parsed.error) };
-
-    const bytes = Buffer.from(bitmapBase64, "base64");
-    if (bytes.length !== 42) {
-      return { success: false, error: "Invalid availability data" };
-    }
-
-    await db()
-      .update(users)
-      .set({ availability: bytes, updatedAt: new Date() })
-      .where(eq(users.id, session.user.id));
-
-    revalidatePath("/settings");
-    return { success: true };
-  } catch (error) {
-    console.error("updateAvailability error:", error);
-    return { success: false, error: "Failed to update availability" };
   }
 }
 

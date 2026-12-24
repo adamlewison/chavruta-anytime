@@ -93,7 +93,7 @@ export async function listChaburaMemberIds(chaburaId: string) {
   const rows = await db()
     .select({ userId: chaburaMembers.userId })
     .from(chaburaMembers)
-    .where(eq(chaburaMembers.chaburaId, chaburaId));
+    .where(and(eq(chaburaMembers.chaburaId, chaburaId), inArray(chaburaMembers.role, ["rosh", "member"])));
   return rows.map((m) => m.userId);
 }
 

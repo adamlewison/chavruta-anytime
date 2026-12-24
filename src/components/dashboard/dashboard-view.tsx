@@ -33,6 +33,7 @@ export function DashboardView({
   myChavrutas: DashboardChavruta[];
   activeChaburas: DashboardChabura[];
 }) {
+  const later = upcomingSessions.filter(item => item.occurrenceId !== nextSession?.occurrenceId);
   return (
     <div className="mx-auto max-w-2xl px-4 py-6 space-y-8">
       <header className="relative overflow-hidden rounded-3xl bg-[#132f48] p-6 text-white sm:p-8">
@@ -64,18 +65,19 @@ export function DashboardView({
       {/* Next session card */}
       {nextSession && (
         <section>
+          <div className="mb-3 flex items-center justify-between"><h2 className="text-lg font-semibold">Next session</h2><Link className="text-sm text-primary underline" href={`/sessions/${nextSession.sessionId}/o/${nextSession.occurrenceId}`}>Session details</Link></div>
           <NextSessionCard session={nextSession} size="large" timezone={timezone} />
         </section>
       )}
 
-      {upcomingSessions.length > 0 && (
+      {later.length > 0 && (
       <section className="space-y-3">
         <h2 className="text-lg font-semibold text-foreground">
-          Upcoming This Week
+          Later this week
         </h2>
 
           <div className="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4">
-            {upcomingSessions.map((occ) => (
+            {later.map((occ) => (
               <Link
                 key={occ.occurrenceId}
                 href={`/sessions/${occ.sessionId}/o/${occ.occurrenceId}`}

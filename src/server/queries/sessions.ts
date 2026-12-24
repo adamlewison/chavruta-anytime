@@ -147,6 +147,7 @@ export async function listOccurrencesStartingSoon(from: Date, to: Date) {
     .where(
       and(
         eq(sessionOccurrences.status, "scheduled"),
+        eq(learningSessions.status, "active"),
         gte(sessionOccurrences.startsAt, from),
         lte(sessionOccurrences.startsAt, to),
       ),

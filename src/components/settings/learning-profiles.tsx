@@ -89,6 +89,10 @@ export function LearningProfiles({
       toast.error("Please pick a subject first");
       return;
     }
+    if (step === 2 && !form.bitmap.some(Boolean)) {
+      toast.error("Choose at least one study time");
+      return;
+    }
     setStep((s) => Math.min(s + 1, 3) as EditorStep);
   }
 

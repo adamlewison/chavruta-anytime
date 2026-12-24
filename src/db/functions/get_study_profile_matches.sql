@@ -20,7 +20,7 @@
 -- Apply with `pnpm db:functions`. CREATE OR REPLACE — safe to re-run.
 
 -- Best shared subject pair wins. Availability 70%, shared subject 25%, country 5%.
--- Exact half-hours count fully. Adjacent slots count at 40% and one hour at 15%.
+-- Exact half-hours count fully. Adjacent slots count at 40% only when not exact.
 
 CREATE OR REPLACE FUNCTION get_study_profile_matches(target_user_id UUID, p_limit INT DEFAULT 50)
 RETURNS TABLE (
@@ -78,13 +78,13 @@ BEGIN
             sp.user_id AS c_user_id,
             u.country AS c_country,
             (sp.subject_id = tp.subject_id) AS is_subject_match,
-            LEAST(1.0, (
-                (bit_count(tp.av_bit & sp.availability_utc::bit(336)) * 1.0) +
-                (bit_count(tp.av_bit & (sp.availability_utc::bit(336) << 1)) * 0.4) +
-                (bit_count(tp.av_bit & (sp.availability_utc::bit(336) >> 1)) * 0.4) +
-                (bit_count(tp.av_bit & (sp.availability_utc::bit(336) << 2)) * 0.15) +
-                (bit_count(tp.av_bit & (sp.availability_utc::bit(336) >> 2)) * 0.15)
-            ) / tp.total_slots) AS availability_compatibility
+            (
+                bit_count(tp.av_bit & sp.availability_utc) +
+                0.4 * bit_count(tp.av_bit & ~sp.availability_utc & (
+                  (sp.availability_utc << 1) | (sp.availability_utc >> 335) |
+                  (sp.availability_utc >> 1) | (sp.availability_utc << 335)
+                ))
+            ) / tp.total_slots AS availability_compatibility
         FROM "public"."study_profiles" sp
         JOIN "public"."users" u ON sp.user_id = u.id
         JOIN target_profiles tp ON tp.subject_id = sp.subject_id

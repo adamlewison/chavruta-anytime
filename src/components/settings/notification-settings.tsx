@@ -10,8 +10,6 @@ import { Separator } from "@/components/ui/separator";
 
 const CHANNELS: { key: NotificationChannel; label: string }[] = [
   { key: "in_app", label: "In-app" },
-  { key: "email", label: "Email" },
-  { key: "push", label: "Push" },
 ];
 
 const GROUPS: {
@@ -23,7 +21,7 @@ const GROUPS: {
     rows: [
       { type: "connection_request", label: "Connection request" },
       { type: "connection_accepted", label: "Connection accepted" },
-      { type: "match_found", label: "Match found" },
+      { type: "match_found", label: "Weekly match summary" },
     ],
   },
   {
@@ -37,7 +35,7 @@ const GROUPS: {
     label: "Sessions",
     rows: [
       { type: "session_invite", label: "Session invite" },
-      { type: "session_starting_soon", label: "Starting soon (15 min)" },
+      { type: "session_starting_soon", label: "Starting soon (within 15 min)" },
       { type: "session_starting_now", label: "Starting now" },
       { type: "session_cancelled", label: "Session cancelled" },
     ],
@@ -92,7 +90,7 @@ export function NotificationSettings({ disabledKeys }: NotificationSettingsProps
       </CardHeader>
       <CardContent className="space-y-6">
         {/* Channel header row */}
-        <div className="grid grid-cols-[1fr_repeat(3,3rem)] gap-x-2 items-center">
+        <div className="grid grid-cols-[1fr_3rem] gap-x-2 items-center">
           <span />
           {CHANNELS.map((ch) => (
             <span key={ch.key} className="text-center text-xs font-medium text-muted-foreground">
@@ -109,7 +107,7 @@ export function NotificationSettings({ disabledKeys }: NotificationSettingsProps
             {group.rows.map((row) => (
               <div
                 key={row.type}
-                className="grid grid-cols-[1fr_repeat(3,3rem)] gap-x-2 items-center rounded-md px-1 py-2 hover:bg-accent/40 transition-colors"
+                className="grid grid-cols-[1fr_3rem] gap-x-2 items-center rounded-md px-1 py-2 hover:bg-accent/40 transition-colors"
               >
                 <span className="text-sm">{row.label}</span>
                 {CHANNELS.map((ch) => (

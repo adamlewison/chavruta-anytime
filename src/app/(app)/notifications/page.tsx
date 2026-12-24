@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { getUserTimezone } from "@/server/queries/users";
 import { auth } from "@/server/auth";
 import { NotificationList, type NotificationRow } from "@/components/notifications/notification-list";
 import { listNotifications } from "@/server/queries/notifications";
@@ -21,5 +22,5 @@ export default async function NotificationsPage() {
     console.error("Notifications query error:", err);
   }
 
-  return <NotificationList notifs={notifs} />;
+  return <NotificationList timeZone={await getUserTimezone(session.user.id) ?? "UTC"} notifs={notifs} />;
 }
