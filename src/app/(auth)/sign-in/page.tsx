@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { getSession, signIn } from "@/server/auth";
+import { devSignInEnabled, getSession, signIn } from "@/server/auth";
+import { listDevSignInPeople } from "@/server/queries/dev-sign-in";
+import { DevSignIn } from "@/components/auth/dev-sign-in";
 import { Logo } from "@/components/brand/logo";
 import { LogoName } from "@/components/brand/logo-name";
 import { SignInEmailForm } from "./email-form";
@@ -17,6 +19,8 @@ export default async function SignInPage() {
       {/* Logo */}
       <Logo size="lg" />
       <LogoName />
+
+      {devSignInEnabled() && <DevSignIn people={await listDevSignInPeople()} />}
 
       {/* Card */}
       <div className="w-full rounded-xl border border-border bg-card p-8 shadow-sm">

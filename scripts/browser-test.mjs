@@ -17,27 +17,27 @@ const admin = new pg.Client({ connectionString: url.href });
 await admin.connect();
 const database = "browser_" + randomUUID().replaceAll("-", "");
 const inbox = mkdtempSync(join(tmpdir(), "chavruta-mail-"));
+// The call test needs a real media server: the LiveKit from docker-compose.yml.
+const livekit = await fetch("http://127.0.0.1:7880").then(res => res.ok, () => false);
+if (!livekit && process.env.CI) throw Error("CI requires the Docker LiveKit service");
+if (!livekit) console.warn("LiveKit isn't running (pnpm db:up), so the call test will be skipped.");
 const port = 3198;
 const origin = "http://127.0.0.1:" + port;
 url.pathname = "/" + database;
 const env = {
   ...process.env,
   DATABASE_URL: url.href,
-  DIRECT_URL: url.href,
-  TEST_INBOX: inbox,
+  EMAIL_OUTBOX: inbox,
   AUTH_SECRET: randomUUID(),
   NEXTAUTH_URL: origin,
   AUTH_URL: origin,
   AUTH_TRUST_HOST: "true",
-  RESEND_API_KEY: "re_local",
   CRON_SECRET: randomUUID(),
-  LIVEKIT_API_SECRET: process.env.TEST_LIVEKIT_SECRET || randomUUID(),
-  LIVEKIT_URL:
-    process.env.TEST_LIVEKIT_PORT === "17880"
-      ? "ws://127.0.0.1:17880"
-      : "ws://127.0.0.1:7880",
-  SENTRY_DSN: "",
+  LIVEKIT_URL: "ws://127.0.0.1:7880",
   LIVEKIT_API_KEY: "devkey",
+  LIVEKIT_API_SECRET: "secret",
+  TEST_LIVEKIT: livekit ? "1" : "",
+  SENTRY_DSN: "",
   BLOB_READ_WRITE_TOKEN: "",
   GOOGLE_CLIENT_SECRET: "",
 };
@@ -49,20 +49,25 @@ try {
   run("drizzle-kit", "push");
   run("tsx", "src/db/apply-functions.ts");
   run("tsx", "src/db/seed.ts");
+  // Give the seeded group a joinable session only in this disposable database.
   const fixture = new pg.Client({ connectionString: url.href });
   await fixture.connect();
   try {
-    await fixture.query(`update session_occurrences o set starts_at=now()+interval '5 minutes',
-      ends_at=now()+interval '65 minutes' from learning_sessions s
-      where o.session_id=s.id and s.title='Gemara Berachot with Rivka' and o.starts_at>now()`);
+    const group = await fixture.query(`
+      UPDATE session_occurrences SET starts_at = now() + interval '3 minutes',
+        ends_at = now() + interval '63 minutes'
+      WHERE id = (
+        SELECT o.id FROM session_occurrences o JOIN learning_sessions s ON o.session_id = s.id
+        WHERE s.title = 'Pirkei Avot Group Learning' AND o.status = 'scheduled'
+        ORDER BY o.starts_at LIMIT 1
+      ) RETURNING id`);
+    env.TEST_GROUP_OCCURRENCE = group.rows[0].id;
   } finally {
     await fixture.end();
   }
   server = spawn(
     process.execPath,
     [
-      "--import",
-      "./scripts/test-mail.mjs",
       "node_modules/next/dist/bin/next",
       "start",
       "-p",
@@ -78,7 +83,7 @@ try {
     if ((await fetch(origin).catch(() => null))?.ok) break;
     if (i === 79) throw Error("Test server did not start");
   }
-  run("playwright", "test", "--config=playwright.config.ts");
+  run("playwright", "test", "--config=playwright.config.ts", ...process.argv.slice(2));
 } finally {
   if (server && server.exitCode === null && !server.signalCode) {
     server.kill();

@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "next dev",
+    "dev:setup": "node scripts/dev-setup.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
@@ -17,16 +18,17 @@
     "check:arch": "node scripts/check-architecture.mjs",
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm check:arch",
     "prepare": "husky",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "db:setup": "pnpm db:push && pnpm db:functions && pnpm db:subjects",
+    "db:reset": "tsx --env-file .env.local src/db/reset.ts && pnpm db:setup && pnpm db:seed",
+    "db:seed": "tsx --env-file .env.local src/db/seed.ts",
     "db:push": "tsx src/db/drizzle.ts push",
     "db:generate": "tsx src/db/drizzle.ts generate",
     "db:migrate": "tsx --env-file .env.local src/db/run-migrations.ts",
-    "db:clear": "tsx --env-file .env.local src/db/clear-db.ts",
     "db:functions": "tsx --env-file .env.local src/db/apply-functions.ts",
-    "db:seed": "tsx --env-file .env.local src/db/seed.ts",
-    "db:studio": "drizzle-kit studio",
-    "db:setup": "pnpm db:push && pnpm db:functions",
-    "db:up": "docker compose up -d postgres",
-    "db:down": "docker compose down"
+    "db:subjects": "tsx --env-file .env.local src/db/apply-subjects.ts",
+    "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
     "@auth/drizzle-adapter": "^1.11.2",

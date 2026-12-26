@@ -1,81 +1,103 @@
-import { DB } from "@/db";
-import { conversations, conversationMembers, messages, notifications } from "../schema";
-import { daysAgo, daysFromNow } from "./util";
-import type { SeededCommunity } from "./community";
-import type { SeededStudySessions } from "./study-sessions";
+import type { DB } from "@/db";
+import { conversations, conversationMembers, messages, notifications } from "@/db/schema";
+import { CHABURAS, CONNECTIONS, chaburaId, userId } from "./community";
+import { PEOPLE } from "./people";
+import { sessionId } from "./study-sessions";
+import { seedId } from "./util";
 
-/** Seeds conversations, messages, and notifications. */
-export async function seedMessaging(d: DB, community: SeededCommunity, studySessions: SeededStudySessions) {
-  const { avi, sarah, moshe, tamar, daniel, leah, chana } = community.users;
-  const { avotChabura } = community.chaburas;
-  const aviDanielUpcoming = studySessions.occurrences.find(
-    (o) => o.sessionId === studySessions.sessions.avidanielSession.id && o.status === "scheduled",
-  )!;
+const dmId = (a: string, b: string) => seedId(`dm:${[a, b].sort().join(":")}`);
+const groupId = (slug: string) => seedId("group-chat:" + slug);
+const nameOf = (key: string) => PEOPLE.find((p) => p.key === key)!.name;
+const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60000);
 
-  const [aviDanielDm] = await d
-    .insert(conversations)
-    .values({ type: "dm" })
-    .returning({ id: conversations.id });
-  const [avotGroupChat] = await d
-    .insert(conversations)
-    .values({ type: "chabura", chaburaId: avotChabura.id })
-    .returning({ id: conversations.id });
+// [sender, body, minutes ago]. A conversation's members have read everything
+// up to their own last message; anything newer shows as unread.
+const THREADS: { id: string; lines: [string, string, number][] }[] = [
+  { id: dmId("sarah", "rivka"), lines: [
+    ["sarah", "Are we still on for this week?", 3 * 1440],
+    ["rivka", "Yes! I'll have Tosafos on 9a ready.", 3 * 1440 - 20],
+    ["sarah", "Perfect. Let's start where we stopped.", 2 * 1440],
+    ["rivka", "Running two minutes late, sorry. Start without me if you like.", 12],
+  ] },
+  { id: dmId("avi", "daniel"), lines: [
+    ["avi", "Still good for Tuesday at 8?", 2 * 1440],
+    ["daniel", "Yep. We're on Eruvin this week, right?", 2 * 1440 - 5],
+    ["avi", "Yup, daf 45.", 2 * 1440 - 4],
+  ] },
+  { id: dmId("eli", "yosef"), lines: [
+    ["yosef", "I need to pause for a few weeks, work is crazy.", 15 * 1440],
+    ["eli", "No problem, let me know when you're back. בהצלחה!", 15 * 1440 - 30],
+  ] },
+  { id: dmId("miriam", "sarah"), lines: [
+    ["miriam", "So glad we connected! Want to find a time for Halacha?", 2 * 1440],
+  ] },
+  { id: groupId("tuesday-night-avot"), lines: [
+    ["moshe", "Great session last week everyone, thanks for coming!", 6 * 1440],
+    ["leah", "Really enjoyed the discussion on chapter 2.", 6 * 1440 - 10],
+    ["moshe", "Next one is Tuesday, same time. Chapter 3.", 1440],
+  ] },
+  { id: groupId("daf-yomi-crew"), lines: [
+    ["avi", "Sunday review is on. Bring your questions from the week.", 3 * 1440],
+    ["ezra", "I'll be there.", 3 * 1440 - 60],
+  ] },
+  { id: groupId("shabbos-halacha-circle"), lines: [
+    ["sarah", "Welcome Miriam! We start with the 39 melachos.", 10 * 1440],
+  ] },
+];
 
-  await d.insert(conversationMembers).values([
-    { conversationId: aviDanielDm.id, userId: avi.id, lastReadAt: daysAgo(1) },
-    { conversationId: aviDanielDm.id, userId: daniel.id, lastReadAt: daysAgo(2) },
-    { conversationId: avotGroupChat.id, userId: moshe.id, lastReadAt: daysAgo(1) },
-    { conversationId: avotGroupChat.id, userId: leah.id, lastReadAt: daysAgo(3) },
-    { conversationId: avotGroupChat.id, userId: chana.id },
-  ]);
+export async function seedMessaging(d: DB) {
+  const dms = CONNECTIONS.filter(([, , status]) => status === "accepted")
+    .map(([a, b]) => ({ id: dmId(a, b), members: [a, b], chabura: undefined as string | undefined }));
+  const groups = CHABURAS.map((c) => ({
+    id: groupId(c.slug), chabura: c.slug,
+    members: c.members.filter(([, role]) => role !== "pending").map(([key]) => key),
+  }));
+  const all = [...dms, ...groups];
 
-  await d.insert(messages).values([
-    { conversationId: aviDanielDm.id, senderId: avi.id, body: "Hey! Still good for Daf Yomi tomorrow at 8?", createdAt: daysAgo(2, 18, 0) },
-    { conversationId: aviDanielDm.id, senderId: daniel.id, body: "Yep, see you then. On Eruvin this week right?", createdAt: daysAgo(2, 18, 5) },
-    { conversationId: aviDanielDm.id, senderId: avi.id, body: "Yup, daf 45.", createdAt: daysAgo(2, 18, 6) },
-    { conversationId: avotGroupChat.id, senderId: moshe.id, body: "Great session tonight everyone, thanks for coming!", createdAt: daysAgo(7, 21, 30) },
-    { conversationId: avotGroupChat.id, senderId: leah.id, body: "Really enjoyed the discussion on chapter 2.", createdAt: daysAgo(7, 21, 40) },
-    { conversationId: avotGroupChat.id, senderId: moshe.id, body: "Next one is Tuesday, same time — chapter 3.", createdAt: daysAgo(1, 10, 0) },
-  ]);
+  await d.insert(conversations).values(all.map((c) => ({
+    id: c.id, type: c.chabura ? ("chabura" as const) : ("dm" as const),
+    chaburaId: c.chabura && chaburaId(c.chabura),
+  })));
 
-  await d.insert(notifications).values([
-    {
-      userId: sarah.id,
-      type: "connection_request",
-      payload: { fromUserId: tamar.id, fromUserName: tamar.name },
-      createdAt: daysAgo(1),
-    },
-    {
-      userId: leah.id,
-      type: "connection_request",
-      payload: { fromUserId: chana.id, fromUserName: chana.name },
-      createdAt: daysAgo(0, 9, 0),
-    },
-    {
-      userId: daniel.id,
-      type: "connection_accepted",
-      payload: { fromUserId: avi.id, fromUserName: avi.name },
-      readAt: daysAgo(28),
-      createdAt: daysAgo(30),
-    },
-    {
-      userId: chana.id,
-      type: "chabura_invite",
-      payload: { chaburaId: avotChabura.id, chaburaName: "Tuesday Night Pirkei Avot" },
-      createdAt: daysAgo(5),
-    },
-    {
-      userId: avi.id,
-      type: "session_starting_soon",
-      payload: { occurrenceId: aviDanielUpcoming.id, sessionTitle: "Daf Yomi with Daniel" },
-      createdAt: daysFromNow(2, 19, 30),
-    },
-    {
-      userId: leah.id,
-      type: "message_received",
-      payload: { conversationId: avotGroupChat.id, fromUserName: moshe.name },
-      readAt: daysAgo(1),
-      createdAt: daysAgo(1, 10, 0),
-    },
-  ]);
+  await d.insert(conversationMembers).values(all.flatMap((c) => {
+    const lines = THREADS.find((t) => t.id === c.id)?.lines ?? [];
+    return c.members.map((key) => {
+      const own = lines.filter(([sender]) => sender === key).map(([, , ago]) => ago);
+      return { conversationId: c.id, userId: userId(key), lastReadAt: own.length ? minutesAgo(Math.min(...own)) : null };
+    });
+  }));
+
+  await d.insert(messages).values(THREADS.flatMap((t) => t.lines.map(([sender, body, ago]) => ({
+    conversationId: t.id, senderId: userId(sender), body, createdAt: minutesAgo(ago),
+  }))));
+
+  await d.insert(notifications).values(NOTICES.map(([to, type, payload, ago, read]) => ({
+    userId: userId(to), type, payload, createdAt: minutesAgo(ago), readAt: read ? minutesAgo(ago - 1) : null,
+  })));
 }
+
+type Notice = typeof notifications.$inferInsert;
+const from = (key: string) => ({ fromUserId: userId(key), name: nameOf(key) });
+const chabura = (slug: string) => {
+  const c = CHABURAS.find((x) => x.slug === slug)!;
+  return { chaburaId: chaburaId(slug), chaburaSlug: slug, chaburaName: c.name };
+};
+
+// Payloads match what the app's own actions write (see server/actions/*), so
+// each notice renders and links exactly like a real one.
+const NOTICES: [string, Notice["type"], Record<string, unknown>, number, boolean?][] = [
+  ["sarah", "connection_request", from("tamar"), 1440],
+  ["sarah", "message_received", { conversationId: dmId("sarah", "rivka"), ...from("rivka") }, 12],
+  ["sarah", "connection_accepted", from("miriam"), 3 * 1440, true],
+  ["sarah", "match_found", { count: 2 }, 5 * 1440, true],
+  ["rivka", "session_invite", { sessionId: sessionId("sarah-rivka"), title: "Gemara Berachot with Rivka", ...from("sarah") }, 56 * 1440, true],
+  ["avi", "connection_request", from("ezra"), 2 * 1440],
+  ["avi", "session_cancelled", { sessionId: sessionId("avi-daniel"), title: "Daf Yomi with Daniel" }, 1440],
+  ["avi", "match_found", { count: 1 }, 5 * 1440, true],
+  ["moshe", "chabura_request", { ...chabura("tuesday-night-avot"), ...from("tamar") }, 1440],
+  ["leah", "connection_request", from("chana"), 30],
+  ["leah", "message_received", { conversationId: groupId("tuesday-night-avot"), ...from("moshe") }, 1440, true],
+  ["chana", "chabura_invite", chabura("tuesday-night-avot"), 70 * 1440, true],
+  ["tamar", "match_found", { count: 3 }, 1440],
+  ["daniel", "session_invite", { sessionId: sessionId("avi-daniel"), title: "Daf Yomi with Daniel", ...from("avi") }, 42 * 1440, true],
+];

@@ -1,47 +1,64 @@
-export type AvailabilityWindow = { day: number; startSlot: number; slots: number };
+import { createHash } from "node:crypto";
+import { DateTime } from "luxon";
+import { createEmptyBitmap, setBit } from "@/domain/availability";
+import { bitmapToString, computeUtcString } from "@/domain/study-availability";
 
-// Morning (7-8:30am) and evening (8-9:30pm) windows on a few weekdays —
-// reused as a reasonable default across seeded users.
-export const DEFAULT_WINDOWS: AvailabilityWindow[] = [
-  { day: 1, startSlot: 14, slots: 3 }, // Mon 7:00-8:30
-  { day: 3, startSlot: 14, slots: 3 }, // Wed 7:00-8:30
-  { day: 2, startSlot: 40, slots: 3 }, // Tue 20:00-21:30
-  { day: 4, startSlot: 40, slots: 3 }, // Thu 20:00-21:30
-];
+/**
+ * Stable UUID for a seed key, so ids (and therefore URLs like
+ * /sessions/<id>) survive a reseed. `seedId("user:sarah")` is the same on
+ * every machine and every run.
+ */
+export function seedId(key: string): string {
+  const hex = createHash("sha256").update("chavruta-seed/" + key).digest("hex");
+  return [
+    hex.slice(0, 8),
+    hex.slice(8, 12),
+    "4" + hex.slice(13, 16),
+    "8" + hex.slice(17, 20),
+    hex.slice(20, 32),
+  ].join("-");
+}
 
-// A 336-bit ('0'/'1' per slot, Sunday=0, 48 half-hour slots/day) availability
-// string with a few realistic 1-2 hour windows turned on.
-export function bitString(windows: AvailabilityWindow[]): string {
-  const bits = new Array(336).fill("0");
-  for (const { day, startSlot, slots } of windows) {
-    for (let i = 0; i < slots; i++) {
-      bits[day * 48 + startSlot + i] = "1";
+/** Weekdays as the availability bitmap counts them: Sunday = 0. */
+export const SUN = 0, MON = 1, TUE = 2, WED = 3, THU = 4, FRI = 5, SAT = 6;
+
+/** A weekly window in the person's own time zone, e.g. Mon+Wed 20:00–21:30. */
+export type Window = { days: number[]; from: string; to: string };
+
+/**
+ * Builds availability exactly the way onboarding does: a local bitmap, plus
+ * the UTC string the matcher compares, converted by the app's own domain code.
+ */
+export function availability(windows: Window[], zone: string) {
+  const local = createEmptyBitmap();
+  for (const { days, from, to } of windows) {
+    for (const day of days) {
+      for (let slot = toSlot(from); slot < toSlot(to); slot++) setBit(local, day * 48 + slot);
     }
   }
-  return bits.join("");
+  return {
+    bitmap: Buffer.from(local),
+    local: bitmapToString(local),
+    utc: computeUtcString(local, zone),
+  };
 }
 
-export function availabilityBuffer(windows: AvailabilityWindow[]) {
-  const bytes = new Array(42).fill(0);
-  for (const { day, startSlot, slots } of windows) {
-    for (let i = 0; i < slots; i++) {
-      const bit = day * 48 + startSlot + i;
-      bytes[bit >> 3] |= 1 << (bit & 7);
-    }
-  }
-  return Buffer.from(bytes);
+function toSlot(time: string) {
+  const [hour, minute] = time.split(":").map(Number);
+  return hour * 2 + (minute >= 30 ? 1 : 0);
 }
 
-export function daysAgo(n: number, hour = 20, minute = 0) {
-  const d = new Date();
-  d.setDate(d.getDate() - n);
-  d.setHours(hour, minute, 0, 0);
-  return d;
+/** Now, minus `days`, at a wall-clock time in `zone` (default: same time as now). */
+export function daysAgo(days: number, zone = "UTC", time?: string) {
+  return at(DateTime.now().setZone(zone).minus({ days }), time);
 }
 
-export function daysFromNow(n: number, hour = 20, minute = 0) {
-  const d = new Date();
-  d.setDate(d.getDate() + n);
-  d.setHours(hour, minute, 0, 0);
-  return d;
+export function minutesFromNow(minutes: number) {
+  return DateTime.now().plus({ minutes }).startOf("minute").toJSDate();
+}
+
+function at(day: DateTime, time?: string) {
+  if (!time) return day.toJSDate();
+  const [hour, minute] = time.split(":").map(Number);
+  return day.set({ hour, minute, second: 0, millisecond: 0 }).toJSDate();
 }

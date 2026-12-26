@@ -5,10 +5,10 @@ import Link from "next/link";
 import {
   BookOpen,
   Users,
-  Video,
+  Phone,
   Brain,
   CalendarClock,
-  MonitorPlay,
+  Headphones,
   BookMarked,
   Globe,
   Shield,
@@ -56,11 +56,11 @@ const steps = [
       "Our algorithm considers subject, skill level, language, timezone, and availability to find your ideal chavruta.",
   },
   {
-    icon: Video,
+    icon: Phone,
     number: "03",
     title: "Start Learning Together",
     description:
-      "Jump into a video session with one tap. No downloads, no setup — just open your sefer and start.",
+      "Open your sefer and join your partner for an audio call right in your browser.",
   },
 ];
 
@@ -146,10 +146,10 @@ const features = [
     iconColor: "text-accent",
   },
   {
-    icon: MonitorPlay,
-    title: "Built-In Video",
+    icon: Headphones,
+    title: "Built-In Audio Calls",
     description:
-      "One-tap video meetings powered by WebRTC. No accounts to create, no apps to install.",
+      "Talk with your chavruta or group without installing another app. You join muted and unmute when ready.",
     gradient: "from-emerald-500/10 to-emerald-600/5",
     iconColor: "text-emerald-500",
   },

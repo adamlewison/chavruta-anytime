@@ -2,7 +2,7 @@
 
 import { db } from "@/db";
 import { verificationTokens } from "@/db/schema";
-import { resend, RESEND_FROM } from "@/server/email";
+import { sendEmail } from "@/server/email";
 import { eq, and, gt } from "drizzle-orm";
 import { generateCode, encodeToken } from "@/domain/token";
 import { sendPasscodeSchema } from "@/domain/schemas/auth";
@@ -57,15 +57,14 @@ export async function sendPasscode(
       <PasscodeEmail code={code} expiresInMinutes={CODE_TTL_MINUTES} />,
     );
 
-    const delivery = await resend().emails.send({
-      from: RESEND_FROM,
+    const delivery = await sendEmail({
       to: normalized,
       subject: "Your ChavrutaAnytime sign-in code",
       html,
       text: `Your sign-in code is: ${code}\n\nThis code expires in ${CODE_TTL_MINUTES} minutes.`,
     });
 
-    if (delivery.error) return { success: false, error: "Email delivery failed. Please try again." };
+    if (!delivery.ok) return { success: false, error: "Email delivery failed. Please try again." };
     return { success: true };
   } catch (error) {
     console.error("sendPasscode error:", error);

@@ -30,6 +30,9 @@ src/
   db/             Drizzle client, schema, migrations. Owns the DB connection.
     schema/         Table definitions, one file per domain area
     migrations/     Generated SQL — never hand-edited
+    reference/      Reference data every environment needs (subjects). Upserted by db:setup
+    seed/           Local demo community for `pnpm db:seed`. Never runs against a
+                    non-local database (see local-database.ts)
     functions/      Hand-written SQL functions. See §8 — this is real business
                     logic and is held to the same standard as TypeScript.
   hooks/          ALL React hooks. No exceptions.
@@ -73,10 +76,12 @@ components →  components, hooks, domain, config, lib, types, server/actions
 hooks      →  domain, config, lib, server/actions
 server     →  db, domain, config, lib, types
 domain     →  domain, config          (+ pure npm packages only)
-db         →  (nothing internal)
+db         →  (nothing internal; db/seed may also import domain)
 config     →  (nothing internal)
 lib        →  (nothing internal)
 ```
+
+The one exception: `src/db/seed/**` imports `@/domain` so seeded availability goes through the same code onboarding uses, and seeded matches behave like real ones.
 
 Four hard rules, all machine-checked:
 

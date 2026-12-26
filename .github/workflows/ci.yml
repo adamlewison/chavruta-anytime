@@ -60,5 +60,10 @@ jobs:
       - name: Install Chromium
         run: pnpm exec playwright install --with-deps chromium
 
+      - name: Start local audio service
+        run: |
+          docker compose up -d --no-deps livekit
+          curl --fail --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:7880/
+
       - name: Test learner journeys
         run: pnpm test:browser

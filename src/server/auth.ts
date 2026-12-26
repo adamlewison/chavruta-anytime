@@ -8,6 +8,19 @@ import { users, accounts, authSessions, verificationTokens } from "@/db/schema";
 import { eq, and, gt } from "drizzle-orm";
 import type { JWT } from "next-auth/jwt";
 import { verifyToken } from "@/domain/token";
+import { devSignInSchema } from "@/domain/schemas/auth";
+
+/** True only under `next dev`. Gates the no-code sign-in used for local testing. */
+export function devSignInEnabled() {
+  return process.env.NODE_ENV === "development";
+}
+
+async function findOrCreateUser(email: string) {
+  const [existing] = await db().select().from(users).where(eq(users.email, email));
+  if (existing) return { id: existing.id, email: existing.email, name: existing.name };
+  const [created] = await db().insert(users).values({ email, emailVerified: new Date() }).returning();
+  return { id: created.id, email: created.email, name: created.name };
+}
 
 export const { auth, signIn, signOut, handlers } = NextAuth(() => {
   const database = db();
@@ -63,27 +76,21 @@ export const { auth, signIn, signOut, handlers } = NextAuth(() => {
               ),
             );
 
-          // Find or create user
-          const [existing] = await database
-            .select()
-            .from(users)
-            .where(eq(users.email, email));
-
-          if (existing)
-            return {
-              id: existing.id,
-              email: existing.email,
-              name: existing.name,
-            };
-
-          const [created] = await database
-            .insert(users)
-            .values({ email, emailVerified: now })
-            .returning();
-
-          return { id: created.id, email: created.email, name: created.name };
+          return findOrCreateUser(email);
         },
       }),
+      // `pnpm dev` only: sign in as anyone by email, no code. Never registered
+      // in a production build (Vercel production and previews included).
+      ...(devSignInEnabled()
+        ? [Credentials({
+            id: "dev",
+            credentials: { email: { label: "Email", type: "email" } },
+            async authorize(credentials) {
+              const email = devSignInSchema.safeParse(credentials?.email);
+              return email.success ? findOrCreateUser(email.data) : null;
+            },
+          })]
+        : []),
     ],
     pages: {
       signIn: "/sign-in",

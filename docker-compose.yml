@@ -1,3 +1,5 @@
+# Local services for development and the browser tests. `pnpm db:up` starts
+# both and waits until they're healthy; `pnpm dev:setup` does that for you.
 services:
   postgres:
     image: postgres:16
@@ -10,6 +12,22 @@ services:
       - "5432:5432"
     volumes:
       - chavruta-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d chavruta"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Audio calls without a LiveKit Cloud account. --dev uses the fixed key pair
+  # devkey / secret, which .env.example points at.
+  livekit:
+    image: livekit/livekit-server:v1.14.0
+    restart: unless-stopped
+    command: --dev --bind 0.0.0.0 --node-ip 127.0.0.1
+    ports:
+      - "127.0.0.1:7880:7880"
+      - "127.0.0.1:7881:7881"
+      - "127.0.0.1:7882:7882/udp"
 
 volumes:
   chavruta-postgres-data:

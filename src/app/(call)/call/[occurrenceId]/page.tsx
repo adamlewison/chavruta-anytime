@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { auth } from "@/server/auth";
 import { getCallPageDetail } from "@/server/queries/calls";
 import { getOrCreateCallForOccurrence } from "@/server/actions/calls";
-import { AccessToken } from "livekit-server-sdk";
+import { AccessToken, TrackSource } from "livekit-server-sdk";
 import { CallPageClient } from "./call-page-client";
 
 export const dynamic = "force-dynamic";
@@ -46,6 +46,8 @@ export default async function CallPage({
     room: call.room_name,
     roomJoin: true,
     canPublish: true,
+    canPublishSources: [TrackSource.MICROPHONE],
+    canPublishData: false,
     canSubscribe: true,
   });
   const token = await at.toJwt();

@@ -7,7 +7,8 @@ async function signIn(page: Page, email: string) {
   await page.locator('input[type="email"]').fill(email);
   await page.locator('button[type="submit"]').last().click();
   await page.waitForURL(/verify/);
-  const code = readFileSync(join(process.env.TEST_INBOX!, email), "utf8");
+  const mail = readFileSync(join(process.env.EMAIL_OUTBOX!, email + ".txt"), "utf8");
+  const code = mail.match(/\b\d{6}\b/)![0];
   await page.locator("input").first().pressSequentially(code);
   await page.locator('button[type="submit"]').click();
 }
@@ -97,9 +98,7 @@ test("two new learners meet, message and schedule a weekly session", async ({
   await a.getByText("Save", { exact: true }).click();
   await expect(a.getByText("Schedule updated")).toBeVisible();
   await a.getByText("Change Schedule").click();
-  await expect(
-    a.getByRole("dialog").getByText("Tu", { exact: true }),
-  ).toHaveAttribute("aria-pressed", "true");
+  await expect(a.getByRole("dialog").getByText("Tu",{exact:true})).toHaveAttribute("aria-pressed","true");
   await a.keyboard.press("Escape");
   await b.goto("/dashboard");
   await expect(b.getByText("Morning study").first()).toBeVisible();
@@ -111,7 +110,7 @@ test("two new learners meet, message and schedule a weekly session", async ({
 });
 
 test("a group owner can schedule a session", async ({ page }) => {
-  await signIn(page, "dev-daniel@example.com");
+  await signIn(page, "daniel@example.com");
   await page.waitForURL(/dashboard/);
   await page.goto("/chaburas/new");
   await page.getByPlaceholder(/Morning Daf/).fill("Morning Daf Circle");
@@ -127,120 +126,211 @@ test("a group owner can schedule a session", async ({ page }) => {
   await schedule(page, "Group learning");
 });
 
-test("two participants can publish and receive simulated camera and microphone tracks", async ({
+// A live WebRTC track can carry silence. Sample decoded remote audio while
+// the browser is actually playing it, including after unmute and rejoin.
+async function expectSound(page: Page, audible = true, index = 0) {
+  await expect
+    .poll(
+      () =>
+        page.evaluate(async (trackIndex) => {
+          const audio = document.querySelectorAll("audio")[trackIndex];
+          if (
+            !audio ||
+            audio.paused ||
+            audio.muted ||
+            !(audio.srcObject instanceof MediaStream)
+          )
+            return false;
+          const context = new AudioContext();
+          try {
+            const meter = context.createAnalyser();
+            context.createMediaStreamSource(audio.srcObject).connect(meter);
+            const samples = new Float32Array(meter.fftSize);
+            for (let i = 0; i < 40; i++) {
+              await new Promise((resolve) => setTimeout(resolve, 30));
+              meter.getFloatTimeDomainData(samples);
+              if (samples.some((v) => Math.abs(v) > 0.001)) return true;
+            }
+            return false;
+          } finally {
+            await context.close();
+          }
+        }, index),
+      { timeout: 15000 },
+    )
+    .toBe(audible);
+}
+
+async function unmute(page: Page) {
+  await expect(page.getByText("Connected", { exact: true })).toBeVisible();
+  await expect(page.locator("video")).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: /camera|share screen/i }),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "Unmute", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Mute", exact: true }),
+  ).toBeVisible();
+}
+
+test("group audio call connects three members and continues when the owner leaves", async ({
   browser,
 }) => {
-  test.skip(!process.env.TEST_LIVEKIT_SECRET, "Requires local LiveKit");
-  const pair = await Promise.all(
-    ["sarah", "rivka"].map(async (name) => {
+  test.skip(!process.env.TEST_LIVEKIT, "Needs local LiveKit");
+  const path = "/call/" + process.env.TEST_GROUP_OCCURRENCE;
+  const pages = await Promise.all(
+    ["moshe", "leah", "chana", "tamar"].map(async (name) => {
       const page = await browser.newPage();
-      await signIn(page, "dev-" + name + "@example.com");
-      await page.getByText("Join Call", { exact: true }).first().click();
-      await page.waitForURL(/\/call\//);
-      await expect(page.getByText("Connecting…")).toHaveCount(0);
-      await expect(page.getByText("Leave", { exact: true })).toBeVisible();
+      await signIn(page, name + "@example.com");
+      await page.waitForURL(/dashboard/);
       return page;
     }),
   );
-  for (const p of pair) {
-    await expect(
-      p.getByText("Sarah Cohen", { exact: true }).first(),
-    ).toBeVisible();
-    await expect(
-      p.getByText("Rivka Adler", { exact: true }).first(),
-    ).toBeVisible();
-    await p.getByRole("button", { name: "Camera", exact: true }).click();
-    await p.getByRole("button", { name: "Microphone", exact: true }).click();
-  }
-  for (const p of pair) {
-    await expect
-      .poll(
-        () =>
-          p
-            .locator("video")
-            .evaluateAll(
-              (nodes) =>
-                nodes.filter((n) => (n as HTMLVideoElement).videoWidth > 0)
-                  .length,
-            ),
-        { timeout: 30000 },
-      )
-      .toBeGreaterThanOrEqual(2);
-    await expect
-      .poll(() =>
-        p
-          .locator("audio")
-          .evaluateAll((nodes) =>
-            nodes.some((n) =>
-              ((n as HTMLAudioElement).srcObject as MediaStream)
-                ?.getAudioTracks()
-                .some((t) => t.readyState === "live"),
-            ),
-          ),
-      )
-      .toBe(true);
-  }
-  await pair[0].getByText("Leave", { exact: true }).click();
-  await expect(pair[0].getByText("You left the call.")).toBeVisible();
-  await Promise.all(pair.map((p) => p.close()));
-});
-
-test("scheduled jobs require a secret and retries avoid duplicate notices", async ({
-  request,
-}) => {
-  for (const job of [
-    "session-reminders",
-    "weekly-match-digest",
-    "topup-occurrences",
-  ]) {
-    const path = "/api/cron/" + job;
-    expect((await request.get(path, { maxRedirects: 0 })).status()).toBe(401);
-    const options = {
-      headers: { authorization: "Bearer " + process.env.CRON_SECRET },
-    };
-    const response = await request.get(path, options);
-    expect(response.ok()).toBeTruthy();
-    const { created } = await response.json();
-    if (job === "session-reminders") expect(created).toBeGreaterThanOrEqual(2);
-    if (job === "topup-occurrences") expect(created).toBeGreaterThan(0);
-    expect((await (await request.get(path, options)).json()).created).toBe(0);
+  const [owner, first, second, pending] = pages;
+  const group = [owner, first, second];
+  try {
+    const denied = await pending.request.post("/api/livekit/token", {
+      data: { roomName: "session-" + process.env.TEST_GROUP_OCCURRENCE },
+    });
+    expect(denied.status()).toBe(403);
+    await Promise.all(
+      group.map(async (page) => {
+        await page.goto(path);
+        await unmute(page);
+      }),
+    );
+    await Promise.all(
+      group.map(async (page) => {
+        await expect(page.locator("audio")).toHaveCount(2);
+        for (const name of ["Moshe Feld", "Leah Stern", "Chana Klein"]) {
+          await expect(page.getByText(name, { exact: true })).toBeVisible();
+        }
+        await Promise.all([expectSound(page), expectSound(page, true, 1)]);
+      }),
+    );
+    await owner.getByRole("button", { name: "Leave call" }).click();
+    await Promise.all(
+      [first, second].map(async (page) => {
+        await expect(page.locator("audio")).toHaveCount(1);
+        await expectSound(page);
+      }),
+    );
+  } finally {
+    await Promise.all(pages.map((page) => page.close()));
   }
 });
 
-test("a muted message arrives in the inbox without an in-app notification", async ({
+test("audio call carries sound both ways after mute and rejoin", async ({
   browser,
 }) => {
-  const a = await browser.newPage();
-  const b = await browser.newPage();
-  await Promise.all([
-    signIn(a, "dev-leah@example.com"),
-    signIn(b, "dev-moshe@example.com"),
-  ]);
-  await Promise.all([a, b].map((p) => p.waitForURL(/dashboard/)));
+  test.skip(
+    !process.env.TEST_LIVEKIT,
+    "Needs the local LiveKit server (pnpm db:up)",
+  );
+  const pair = await Promise.all(
+    ["sarah", "rivka"].map(async (name) => {
+      const page = await browser.newPage(
+        name === "sarah" ? { viewport: { width: 390, height: 844 } } : {},
+      );
+      if (name === "sarah") {
+        await page.addInitScript(() => {
+          window.WebSocket = class extends WebSocket {
+            constructor(...args: ConstructorParameters<typeof WebSocket>) {
+              super(...args);
+              if (new URL(this.url).port === "7880") {
+                window.addEventListener(
+                  "interrupt-signal",
+                  () => this.close(4001),
+                  { once: true },
+                );
+              }
+            }
+          };
+        });
+      }
+      await signIn(page, name + "@example.com");
+      await page.getByText("Join Call", { exact: true }).first().click();
+      await page.waitForURL(/\/call\//);
+      return page;
+    }),
+  );
+  const [a, b] = pair;
+  try {
+    await unmute(b);
+    // Deny one request, then allow the user to retry without leaving.
+    await a.evaluate(() => {
+      const devices = navigator.mediaDevices;
+      const original = devices.getUserMedia.bind(devices);
+      devices.getUserMedia = async () => {
+        devices.getUserMedia = original;
+        throw new DOMException("Permission denied", "NotAllowedError");
+      };
+    });
+    await a.getByRole("button", { name: "Unmute" }).click();
+    await expect(
+      a.getByRole("alert").filter({ hasText: "microphone access" }),
+    ).toBeVisible();
+    await expectSound(a);
+    await unmute(a);
+    await expect(a.getByText(/Check microphone access/)).toHaveCount(0);
+    await Promise.all(pair.map((page) => expectSound(page)));
+    await a.getByRole("button", { name: "Mute", exact: true }).click();
+    await expect(a.getByRole("button", { name: "Unmute" })).toBeVisible();
+    await expectSound(b, false);
+    await unmute(a);
+    await expectSound(b);
+    const reconnect = a.waitForEvent("websocket", {
+      predicate: (socket) => new URL(socket.url()).port === "7880",
+      timeout: 15000,
+    });
+    await a.evaluate(() => window.dispatchEvent(new Event("interrupt-signal")));
+    await reconnect;
+    await expect(a.getByText("Connected", { exact: true })).toBeVisible();
+    await Promise.all(pair.map((page) => expectSound(page)));
+    await a.getByRole("button", { name: "Leave call" }).click();
+    await expect(a.getByText("You left the call.")).toBeVisible();
+    await expect(b.getByText("No one else in the call yet.")).toBeVisible();
+    await a.getByRole("button", { name: "Rejoin" }).click();
+    await unmute(a);
+    await Promise.all(pair.map((page) => expectSound(page)));
+  } finally {
+    await Promise.all(pair.map((p) => p.close()));
+  }
+});
+
+test("scheduled jobs require a secret and retries avoid duplicate notices", async ({request})=>{
+  for (const job of ["session-reminders","weekly-match-digest","topup-occurrences"]) {
+    const path="/api/cron/"+job;
+    expect((await request.get(path, {maxRedirects:0})).status()).toBe(401);
+    const options = { headers: { authorization: "Bearer "+process.env.CRON_SECRET } };
+    const response = await request.get(path,options);
+    expect(response.ok()).toBeTruthy();
+    const {created}=await response.json();
+    if(job==="session-reminders") expect(created).toBeGreaterThanOrEqual(2);
+    if(job==="topup-occurrences") expect(created).toBeGreaterThan(0);
+    expect((await (await request.get(path,options)).json()).created).toBe(0);
+  }
+});
+
+test("a muted message arrives in the inbox without an in-app notification",async({browser})=>{
+  const a=await browser.newPage();
+  const b=await browser.newPage();
+  await Promise.all([signIn(a,"leah@example.com"),signIn(b,"moshe@example.com")]);
+  await Promise.all([a,b].map(p=>p.waitForURL(/dashboard/)));
   await a.goto("/settings/notifications");
-  const toggle = a.getByRole("switch", { name: /New message/ });
+  const toggle=a.getByRole("switch",{name:/New message/});
   await toggle.click();
   await expect(toggle).not.toBeChecked();
-  await expect
-    .poll(async () => {
-      await a.reload();
-      return toggle.isChecked();
-    })
-    .toBe(false);
+  await expect.poll(async()=>{await a.reload();return toggle.isChecked()}).toBe(false);
   await a.goto("/notifications");
-  const before = await a.getByText(/New message from/).count();
+  const before=await a.getByText(/New message from/).count();
   await b.goto("/messages");
-  await b.getByText("Tuesday Night Pirkei Avot", { exact: true }).click();
-  const message = b.getByPlaceholder(/Type a message/);
+  await b.getByText("Tuesday Night Pirkei Avot",{exact:true}).click();
+  const message=b.getByPlaceholder(/Type a message/);
   await message.fill("Ready to learn?");
   await message.press("Enter");
-  await expect
-    .poll(async () => {
-      await a.goto("/messages");
-      return a.getByText("Ready to learn?").count();
-    })
-    .toBeGreaterThan(0);
+  await expect.poll(async()=>{await a.goto("/messages");return a.getByText("Ready to learn?").count()}).toBeGreaterThan(0);
   await a.goto("/notifications");
   await expect(a.getByText(/New message from/)).toHaveCount(before);
-  await Promise.all([a.close(), b.close()]);
+  await Promise.all([a.close(),b.close()]);
 });

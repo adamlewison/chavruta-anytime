@@ -1,4 +1,4 @@
-import { AccessToken } from "livekit-server-sdk";
+import { AccessToken, TrackSource } from "livekit-server-sdk";
 import { NextRequest, NextResponse } from "next/server";
 import { getCallPageDetail } from "@/server/queries/calls";
 import { auth } from "@/server/auth";
@@ -34,6 +34,8 @@ export async function POST(req: NextRequest) {
     room: roomName,
     roomJoin: true,
     canPublish: true,
+    canPublishSources: [TrackSource.MICROPHONE],
+    canPublishData: false,
     canSubscribe: true,
   });
 

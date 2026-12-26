@@ -11,7 +11,7 @@ ChavrutaAnytime matches learners with **chavruta** partners (1-on-1 Torah study)
 **Core features:**
 - Intelligent match scoring based on subject compatibility, shared availability, language, and gender preference
 - Recurring session scheduling with iCalendar RRULE support
-- Embedded video and voice calls via LiveKit
+- Audio-only calls via LiveKit
 - Group chabura management with member roles
 - 1-on-1 and group messaging
 - Google OAuth and email passcode authentication
@@ -29,7 +29,7 @@ ChavrutaAnytime matches learners with **chavruta** partners (1-on-1 Torah study)
 | Auth | Auth.js v5 (Google OAuth, email passcode) |
 | Styling | Tailwind CSS 4 + shadcn/ui + Radix UI |
 | Date/Time | Luxon (always use Luxon, never raw `Date`) |
-| Video | LiveKit (`livekit-client` + `livekit-server-sdk`) |
+| Audio | LiveKit (`livekit-client` + `livekit-server-sdk`) |
 | File Upload | Vercel Blob (`@vercel/blob`) |
 | Email | Resend |
 | Data Fetching | TanStack Query |
@@ -38,57 +38,80 @@ ChavrutaAnytime matches learners with **chavruta** partners (1-on-1 Torah study)
 | Testing | Vitest |
 | Hosting | Vercel |
 
-> **Declared but not yet wired:** `@sentry/nextjs`, `posthog-js`, `react-hook-form`,
-> `@hookform/resolvers`, and `@playwright/test` are in `package.json` but have no
-> integration code. Don't assume error tracking, analytics, or E2E coverage exist.
+> **Declared but not yet wired:** `posthog-js`, `react-hook-form` and
+> `@hookform/resolvers` are in `package.json` but have no integration code.
 
 ---
 
 ## Getting started
 
-### 1. Install dependencies
+You need Node (version in `.nvmrc`), pnpm and Docker Desktop. Nothing else: no
+cloud accounts, no API keys.
 
 ```bash
 pnpm install
-```
-
-### 2. Set up environment variables
-
-Copy `.env.example` to `.env.local` and fill in the values:
-
-```bash
-cp .env.example .env.local
-```
-
-| Variable | Description |
-|---|---|
-| `DATABASE_URL` | Neon PostgreSQL connection string |
-| `NEXTAUTH_SECRET` | JWT secret — generate with `openssl rand -base64 32`. Read implicitly by Auth.js |
-| `GOOGLE_CLIENT_ID` | Google OAuth client ID |
-| `GOOGLE_CLIENT_SECRET` | Google OAuth client secret |
-| `RESEND_API_KEY` | Resend email API key |
-| `RESEND_FROM` | Sender address (e.g. `hello@chavrutaanytime.com`) |
-| `LIVEKIT_API_KEY` | LiveKit server API key |
-| `LIVEKIT_API_SECRET` | LiveKit server API secret |
-| `NEXT_PUBLIC_LIVEKIT_URL` | LiveKit websocket URL (exposed to client) |
-| `NEXT_PUBLIC_SITE_URL` | Canonical site origin, used in email links |
-| `BLOB_READ_WRITE_TOKEN` | Vercel Blob token. Auto-injected on Vercel; needed locally |
-| `CRON_SECRET` | Bearer token for the Vercel cron endpoints |
-
-### 3. Set up the database
-
-```bash
-pnpm db:push      # Push schema to database
-pnpm db:seed      # Seed subjects and initial data (optional)
-```
-
-### 4. Run the dev server
-
-```bash
+pnpm dev:setup   # .env.local, Postgres + LiveKit in Docker, schema, demo data
 pnpm dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+Open <http://localhost:3000/sign-in>. Under `pnpm dev` the page has a **Local dev
+only** box listing every seeded person: click one to be signed in as them, or
+type any `@example.com` address to start a brand-new account at onboarding. That
+box, and the provider behind it, don't exist in a production build.
+
+### The demo community
+
+`pnpm db:seed` prints who's who. Highlights:
+
+| Sign in as | To see |
+|---|---|
+| Sarah | A session with Rivka starting in 5 minutes (Join Call works), unread messages, a request from Tamar |
+| Rivka | The other side of that call: sign in as her in a private window |
+| Tamar | A newcomer with three strong matches on /find and a chabura request pending |
+| Moshe | Rosh of Tuesday Night Pirkei Avot with a join request to approve |
+| Avi | Weeks of Daf Yomi history, a cancelled occurrence, a request from Ezra |
+| Gila | An account that never finished onboarding |
+
+All times are relative to when you seeded, so reseed whenever "starting in 5
+minutes" has passed. Ids are deterministic, so URLs survive a reseed.
+
+### Commands
+
+| Command | What it does |
+|---|---|
+| `pnpm dev:setup` | Everything above. Safe to re-run; never overwrites `.env.local` values |
+| `pnpm db:seed` | Replace all data with a fresh demo community (keeps the schema) |
+| `pnpm db:reset` | Drop everything, then rebuild schema, SQL functions, subjects and seed |
+| `pnpm db:setup` | Schema, SQL functions and subjects only: safe in any environment |
+| `pnpm db:up` / `db:down` | Start / stop the Docker services |
+| `pnpm db:studio` | Browse the database |
+
+`db:seed` and `db:reset` refuse to run unless `DATABASE_URL` points at this machine.
+
+### Email, audio and other services
+
+- **Email:** with `EMAIL_OUTBOX` set (the default locally), emails are saved to
+  `.dev-mail/<address>.txt` and printed in the `pnpm dev` terminal instead of
+  being sent. Remove it and set `RESEND_API_KEY` to send for real.
+- **Audio calls** use the LiveKit server in `docker-compose.yml`
+  (`ws://localhost:7880`, key `devkey` / secret `secret`). Point the `LIVEKIT_*`
+  variables at LiveKit Cloud to use that instead.
+- **Optional:** Google sign-in, avatar uploads (Vercel Blob), Sentry and PostHog
+  need their keys in `.env.local`; see `.env.example`.
+
+### Browser tests
+
+```bash
+pnpm build && PLAYWRIGHT_CHANNEL=chrome pnpm test:browser
+```
+
+Each run creates a throwaway database on the local Postgres, seeds it, serves the
+production build on port 3198 and drives it with Playwright in your installed
+Chrome. Sign-in codes are read from a temporary email outbox. The call test needs
+Docker LiveKit running (`pnpm db:up`). It skips locally without LiveKit and is required in CI.
+Run `PLAYWRIGHT_CHANNEL=chrome pnpm test:browser --grep "audio call" --repeat-each=3`
+to check two-way sound repeatedly. Local development uses loopback ports
+7880 for signaling, 7882 for UDP media and 7881 for TCP fallback. Hosted rooms use their provider’s network settings.
 
 ---
 

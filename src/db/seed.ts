@@ -1,43 +1,32 @@
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
+import { localDatabaseUrl } from "@/db/local-database";
+import { syncSubjects } from "@/db/reference/subjects";
 import { seedCommunity } from "@/db/seed/community";
 import { seedStudySessions } from "@/db/seed/study-sessions";
 import { seedMessaging } from "@/db/seed/messaging";
+import { PEOPLE, emailOf } from "@/db/seed/people";
 
-// Local dev only: reset everything seeded here (but keep `subjects`, which
-// isn't seed data — it's reference data the app depends on).
-async function clearSeededTables() {
-  await db().execute(sql`TRUNCATE TABLE
-    notifications,
-    messages,
-    conversation_members,
-    conversations,
-    session_occurrence_participants,
-    session_occurrences,
-    session_participants,
-    learning_sessions,
-    chabura_members,
-    chaburas,
-    connections,
-    study_profiles,
-    accounts,
-    auth_sessions,
-    users
-    RESTART IDENTITY CASCADE`);
-}
-
+// Replaces everything except reference data with the demo community in
+// src/db/seed/. Times are relative to now, so reseed whenever "now" has
+// drifted (e.g. the session that was starting in 5 minutes has ended).
 async function seed() {
+  localDatabaseUrl();
   const d = db();
+  const tables = await d.execute<{ name: string }>(sql`
+    SELECT quote_ident(tablename) AS name FROM pg_tables
+    WHERE schemaname = 'public' AND tablename <> 'subjects'`);
+  const names = tables.rows.map((t) => t.name).join(", ");
+  if (names) await d.execute(sql.raw(`TRUNCATE ${names} RESTART IDENTITY CASCADE`));
 
-  await clearSeededTables();
+  await syncSubjects(d);
+  await seedCommunity(d);
+  await seedStudySessions(d);
+  await seedMessaging(d);
 
-  const community = await seedCommunity(d);
-  const studySessions = await seedStudySessions(d, community);
-  await seedMessaging(d, community, studySessions);
-
-  console.log(
-    `Seeded ${Object.keys(community.users).length} users, ${Object.keys(community.chaburas).length} chaburas, ${Object.keys(studySessions.sessions).length} learning sessions.`,
-  );
+  console.log(`\nSeeded ${PEOPLE.length} people. Sign in as any of them from /sign-in under \`pnpm dev\`:\n`);
+  for (const p of PEOPLE) console.log(`  ${p.name.padEnd(14)} ${emailOf(p.key).padEnd(20)} ${p.scenario}`);
+  console.log("");
 }
 
 seed()

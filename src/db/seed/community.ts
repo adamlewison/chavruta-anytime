@@ -1,132 +1,100 @@
-import { DB } from "@/db";
-import { subjects, users, studyProfiles, connections, chaburas, chaburaMembers } from "../schema";
-import { SEED_SUBJECTS } from "./subjects";
-import { SEED_PEOPLE } from "./people";
-import { daysAgo, bitString, availabilityBuffer, DEFAULT_WINDOWS } from "./util";
+import type { DB } from "@/db";
+import { users, studyProfiles, connections, chaburas, chaburaMembers, subjects } from "@/db/schema";
+import { PEOPLE, emailOf } from "./people";
+import { availability, daysAgo, seedId } from "./util";
 
-/** Seeds subjects (if missing), users, study profiles, connections, and chaburas. */
+export const userId = (key: string) => seedId("user:" + key);
+export const connectionId = (a: string, b: string) => seedId(`connection:${a}:${b}`);
+export const chaburaId = (slug: string) => seedId("chabura:" + slug);
+
+type Status = "pending" | "accepted" | "declined";
+
+/** [requester, addressee, status, days ago]. Every accepted pair gets a DM. */
+export const CONNECTIONS: [string, string, Status, number][] = [
+  ["sarah", "rivka", "accepted", 60],
+  ["avi", "daniel", "accepted", 90],
+  ["eli", "yosef", "accepted", 45],
+  ["miriam", "sarah", "accepted", 3],
+  ["tamar", "sarah", "pending", 1],
+  ["ezra", "avi", "pending", 2],
+  ["chana", "leah", "pending", 0],
+  ["daniel", "yosef", "declined", 20],
+];
+
+type Member = [string, "rosh" | "member" | "pending"];
+
+export const CHABURAS: {
+  slug: string; name: string; description: string; isPublic: boolean; members: Member[];
+}[] = [
+  {
+    slug: "tuesday-night-avot",
+    name: "Tuesday Night Pirkei Avot",
+    description: "Weekly group learning through Pirkei Avot, a chapter at a time, with time for discussion.",
+    isPublic: true,
+    members: [["moshe", "rosh"], ["leah", "member"], ["chana", "member"], ["tamar", "pending"]],
+  },
+  {
+    slug: "daf-yomi-crew",
+    name: "Daf Yomi Crew",
+    description: "Daf Yomi companions keeping each other on track, with a Sunday review shiur.",
+    isPublic: true,
+    members: [["avi", "rosh"], ["daniel", "member"], ["ezra", "member"]],
+  },
+  {
+    slug: "shabbos-halacha-circle",
+    name: "Shabbos Halacha Circle",
+    description: "A small invite-only group working through hilchos Shabbos.",
+    isPublic: false,
+    members: [["sarah", "rosh"], ["miriam", "member"]],
+  },
+];
+
 export async function seedCommunity(d: DB) {
-  // subjects (idempotent — insert only if missing; it's reference data, not seed data)
-  const existingSubjects = await d.select({ slug: subjects.slug }).from(subjects);
-  if (existingSubjects.length === 0) {
-    await d.insert(subjects).values(SEED_SUBJECTS);
-  }
-  const allSubjects = await d.select().from(subjects);
-  const subjectBySlug = new Map(allSubjects.map((s) => [s.slug, s]));
+  const subjectRows = await d.select({ id: subjects.id, slug: subjects.slug }).from(subjects);
+  const subjectId = new Map(subjectRows.map((s) => [s.slug, s.id]));
 
-  const insertedUsers = await d
-    .insert(users)
-    .values(
-      SEED_PEOPLE.map((p) => ({
-        email: p.email,
-        name: p.name,
-        bio: p.bio,
-        gender: p.gender,
-        country: p.country,
-        timezone: p.timezone,
-        languages: p.languages,
-        availability: availabilityBuffer(DEFAULT_WINDOWS),
-        onboardedAt: new Date(),
-        profileVisible: true,
-      })),
-    )
-    .returning({ id: users.id, email: users.email, name: users.name });
+  await d.insert(users).values(PEOPLE.map((p) => {
+    const base = { id: userId(p.key), email: emailOf(p.key), emailVerified: daysAgo(120) };
+    if (p.onboarded === false) return base;
+    return {
+      ...base,
+      name: p.name, bio: p.bio, gender: p.gender, country: p.country,
+      timezone: p.timezone, languages: p.languages,
+      availability: availability(p.windows, p.timezone).bitmap,
+      onboardedAt: daysAgo(100), createdAt: daysAgo(120),
+    };
+  }));
 
-  const userByEmail = new Map(insertedUsers.map((u) => [u.email, u]));
-  const [avi, sarah, yosef, rivka, moshe, tamar, daniel, leah, eli, chana] =
-    SEED_PEOPLE.map((p) => userByEmail.get(p.email)!);
-
-  const profileSpecs: Array<{ user: (typeof insertedUsers)[number]; subject: string }> = [
-    { user: avi, subject: "daf-yomi" },
-    { user: avi, subject: "mishna-yomi" },
-    { user: sarah, subject: "mishna-yomi" },
-    { user: sarah, subject: "halacha" },
-    { user: yosef, subject: "chumash-rashi" },
-    { user: rivka, subject: "gemara-berachot" },
-    { user: rivka, subject: "gemara-bava-metzia" },
-    { user: moshe, subject: "nach" },
-    { user: tamar, subject: "chumash" },
-    { user: daniel, subject: "daf-yomi" },
-    { user: leah, subject: "parsha" },
-    { user: eli, subject: "gemara-bava-kamma" },
-    { user: chana, subject: "tanakh" },
-    { user: chana, subject: "mishna" },
-  ].filter((s) => subjectBySlug.has(s.subject));
-
-  await d.insert(studyProfiles).values(
-    profileSpecs.map(({ user, subject }) => ({
-      userId: user.id,
-      subjectId: subjectBySlug.get(subject)!.id,
-      availabilityLocal: bitString(DEFAULT_WINDOWS),
-      availabilityUtc: bitString(DEFAULT_WINDOWS),
-      active: true,
-    })),
-  );
-
-  const insertedConnections = await d
-    .insert(connections)
-    .values([
-      { requesterId: avi.id, addresseeId: daniel.id, status: "accepted", respondedAt: daysAgo(30) },
-      { requesterId: sarah.id, addresseeId: rivka.id, status: "accepted", respondedAt: daysAgo(20) },
-      { requesterId: eli.id, addresseeId: yosef.id, status: "accepted", respondedAt: daysAgo(10) },
-      { requesterId: tamar.id, addresseeId: sarah.id, status: "pending" },
-      { requesterId: chana.id, addresseeId: leah.id, status: "pending" },
-    ])
-    .returning({
-      id: connections.id,
-      requesterId: connections.requesterId,
-      addresseeId: connections.addresseeId,
-      status: connections.status,
+  await d.insert(studyProfiles).values(PEOPLE.flatMap((p) => {
+    const times = availability(p.windows, p.timezone);
+    return p.subjects.map((slug) => {
+      const id = subjectId.get(slug);
+      if (!id) throw Error(`Seed person ${p.key} uses unknown subject "${slug}"`);
+      return { userId: userId(p.key), subjectId: id, availabilityLocal: times.local, availabilityUtc: times.utc };
     });
+  }));
 
-  const aviDanielConnection = insertedConnections.find(
-    (c) => c.requesterId === avi.id && c.addresseeId === daniel.id,
-  )!;
-  const sarahRivkaConnection = insertedConnections.find(
-    (c) => c.requesterId === sarah.id && c.addresseeId === rivka.id,
-  )!;
+  await d.insert(connections).values(CONNECTIONS.map(([from, to, status, days]) => ({
+    id: connectionId(from, to),
+    requesterId: userId(from),
+    addresseeId: userId(to),
+    status,
+    createdAt: daysAgo(days + 1),
+    respondedAt: status === "pending" ? null : daysAgo(days),
+  })));
 
-  const insertedChaburas = await d
-    .insert(chaburas)
-    .values([
-      {
-        slug: "tuesday-night-avot",
-        name: "Tuesday Night Pirkei Avot",
-        description: "Weekly group learning through Pirkei Avot, chapter by chapter.",
-        creatorId: moshe.id,
-        roshChaburaId: moshe.id,
-        isPublic: true,
-      },
-      {
-        slug: "daf-yomi-crew",
-        name: "Daf Yomi Crew",
-        description: "Daily Daf Yomi companions keeping each other accountable.",
-        creatorId: avi.id,
-        roshChaburaId: avi.id,
-        isPublic: true,
-      },
-    ])
-    .returning({ id: chaburas.id, slug: chaburas.slug });
+  await d.insert(chaburas).values(CHABURAS.map((c) => {
+    const rosh = userId(c.members.find(([, role]) => role === "rosh")![0]);
+    return {
+      id: chaburaId(c.slug), slug: c.slug, name: c.name, description: c.description,
+      isPublic: c.isPublic, creatorId: rosh, roshChaburaId: rosh, createdAt: daysAgo(80),
+    };
+  }));
 
-  const avotChabura = insertedChaburas.find((c) => c.slug === "tuesday-night-avot")!;
-  const dafYomiChabura = insertedChaburas.find((c) => c.slug === "daf-yomi-crew")!;
-
-  await d.insert(chaburaMembers).values([
-    { chaburaId: avotChabura.id, userId: moshe.id, role: "rosh" },
-    { chaburaId: avotChabura.id, userId: leah.id, role: "member" },
-    { chaburaId: avotChabura.id, userId: chana.id, role: "member" },
-    { chaburaId: avotChabura.id, userId: tamar.id, role: "pending" },
-    { chaburaId: dafYomiChabura.id, userId: avi.id, role: "rosh" },
-    { chaburaId: dafYomiChabura.id, userId: daniel.id, role: "member" },
-    { chaburaId: dafYomiChabura.id, userId: eli.id, role: "member" },
-  ]);
-
-  return {
-    subjectBySlug,
-    users: { avi, sarah, yosef, rivka, moshe, tamar, daniel, leah, eli, chana },
-    connections: { aviDanielConnection, sarahRivkaConnection },
-    chaburas: { avotChabura, dafYomiChabura },
-  };
+  await d.insert(chaburaMembers).values(CHABURAS.flatMap((c) =>
+    c.members.map(([key, role]) => ({
+      chaburaId: chaburaId(c.slug), userId: userId(key), role,
+      joinedAt: daysAgo(role === "pending" ? 1 : 70),
+    })),
+  ));
 }
-
-export type SeededCommunity = Awaited<ReturnType<typeof seedCommunity>>;

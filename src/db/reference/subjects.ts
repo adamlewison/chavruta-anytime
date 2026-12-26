@@ -1,4 +1,13 @@
-export const SEED_SUBJECTS = [
+import { sql } from "drizzle-orm";
+import type { DB } from "@/db";
+import { subjects } from "@/db/schema";
+
+/**
+ * The subjects learners can pick. Reference data the app needs in every
+ * environment (production included), not demo data: `pnpm db:setup` upserts
+ * it by slug, so editing a name or adding a subject here is safe to re-run.
+ */
+export const SUBJECTS = [
   // Torah / Chumash
   { slug: "chumash", name: "Chumash", hebrewName: "חומש", sortOrder: 1 },
   { slug: "chumash-rashi", name: "Chumash with Rashi", hebrewName: "חומש עם רש״י", sortOrder: 2 },
@@ -48,3 +57,14 @@ export const SEED_SUBJECTS = [
   // Language
   { slug: "hebrew-language", name: "Hebrew Language", hebrewName: "שפה עברית", sortOrder: 31 },
 ];
+
+export async function syncSubjects(d: DB) {
+  await d.insert(subjects).values(SUBJECTS).onConflictDoUpdate({
+    target: subjects.slug,
+    set: {
+      name: sql`excluded.name`,
+      hebrewName: sql`excluded.hebrew_name`,
+      sortOrder: sql`excluded.sort_order`,
+    },
+  });
+}

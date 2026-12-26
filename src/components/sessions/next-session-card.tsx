@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { DateTime } from "luxon";
-import { Headset, Video } from "lucide-react";
+import { Headset } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -100,7 +100,7 @@ export function NextSessionCard({ session, size = "large", timezone = "UTC" }: P
                 </p>
               )}
             </div>
-            <Video className="h-4 w-4 text-accent shrink-0 mt-0.5" />
+            <Headset className="h-4 w-4 text-accent shrink-0 mt-0.5" />
           </div>
           {session.partnerName && (
             <Link href={partnerHref} className="flex items-center gap-2 w-fit">
